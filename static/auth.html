@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         :root {
             --bg-base: #05070f;
@@ -174,6 +175,12 @@
             gap: 10px;
         }
 
+        .brand-icon {
+            color: #00D9FF;
+            display: flex;
+            align-items: center;
+        }
+
         .header h1 .logo-glow {
             background: linear-gradient(135deg, #00D9FF 0%, #38BDF8 50%, #818CF8 100%);
             -webkit-background-clip: text;
@@ -208,6 +215,10 @@
             color: var(--text-muted);
             transition: all 0.25s ease;
             font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
         }
 
         .tab-btn.active {
@@ -237,7 +248,9 @@
         }
 
         label {
-            display: block;
+            display: flex;
+            align-items: center;
+            gap: 6px;
             margin-bottom: 6px;
             color: #CBD5E1;
             font-weight: 500;
@@ -280,7 +293,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 10px;
+            gap: 8px;
             font-family: inherit;
             transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
             box-shadow: 0 0 6px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.08),
@@ -310,20 +323,22 @@
             display: none;
             font-size: 13px;
             font-weight: 500;
+            align-items: center;
+            gap: 8px;
         }
 
         .message.success {
             background: rgba(16, 185, 129, 0.15);
             color: #34D399;
             border: 1px solid rgba(16, 185, 129, 0.35);
-            display: block;
+            display: flex;
         }
 
         .message.error {
             background: rgba(239, 68, 68, 0.15);
             color: #F87171;
             border: 1px solid rgba(239, 68, 68, 0.35);
-            display: block;
+            display: flex;
         }
 
         .loading {
@@ -357,6 +372,27 @@
             margin-top: 20px;
             color: var(--text-muted);
             font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        /* Lucide icon inline sizing */
+        .icon-sm {
+            width: 16px;
+            height: 16px;
+            stroke-width: 2;
+        }
+        .icon-md {
+            width: 18px;
+            height: 18px;
+            stroke-width: 2;
+        }
+        .icon-lg {
+            width: 24px;
+            height: 24px;
+            stroke-width: 2;
         }
     </style>
 </head>
@@ -375,13 +411,22 @@
                         </span>
                         <p>Biometric Intelligence 2.0</p>
                     </div>
-                    <h1>💓 <span class="logo-glow">Vital Sense</span></h1>
-                    <p>Next-Gen Health Tracking & AI Diagnostics</p>
+                    <h1>
+                        <span class="brand-icon"><i data-lucide="activity" class="icon-lg"></i></span>
+                        <span class="logo-glow">Vital Sense</span>
+                    </h1>
+                    <p>Next-Gen Health Tracking &amp; AI Diagnostics</p>
                 </div>
 
                 <div class="tabs">
-                    <button class="tab-btn active" onclick="switchTab('login')">Sign In</button>
-                    <button class="tab-btn" onclick="switchTab('register')">Create Account</button>
+                    <button class="tab-btn active" onclick="switchTab('login')">
+                        <i data-lucide="log-in" class="icon-sm"></i>
+                        <span>Sign In</span>
+                    </button>
+                    <button class="tab-btn" onclick="switchTab('register')">
+                        <i data-lucide="user-plus" class="icon-sm"></i>
+                        <span>Create Account</span>
+                    </button>
                 </div>
 
                 <!-- LOGIN TAB -->
@@ -389,17 +434,24 @@
                     <div class="message" id="loginMessage"></div>
                     <form id="loginForm" onsubmit="handleLogin(event)">
                         <div class="form-group">
-                            <label for="loginUsername">Username</label>
+                            <label for="loginUsername">
+                                <i data-lucide="user" class="icon-sm"></i>
+                                Username
+                            </label>
                             <input type="text" id="loginUsername" name="username" required placeholder="Enter username">
                         </div>
 
                         <div class="form-group">
-                            <label for="loginPassword">Password</label>
+                            <label for="loginPassword">
+                                <i data-lucide="lock" class="icon-sm"></i>
+                                Password
+                            </label>
                             <input type="password" id="loginPassword" name="password" required placeholder="••••••••">
                         </div>
 
                         <button type="submit" class="liquid-btn">
-                            <span>Sign In to Dashboard</span> ➔
+                            <span>Sign In to Dashboard</span>
+                            <i data-lucide="arrow-right" class="icon-sm"></i>
                         </button>
                         <div class="loading" id="loginLoading">
                             <span class="spinner"></span> Authenticating...
@@ -412,37 +464,56 @@
                     <div class="message" id="registerMessage"></div>
                     <form id="registerForm" onsubmit="handleRegister(event)">
                         <div class="form-group">
-                            <label for="registerFullName">Full Name</label>
+                            <label for="registerFullName">
+                                <i data-lucide="id-card" class="icon-sm"></i>
+                                Full Name
+                            </label>
                             <input type="text" id="registerFullName" name="fullName" required placeholder="John Doe">
                         </div>
 
                         <div class="form-group">
-                            <label for="registerUsername">Username</label>
+                            <label for="registerUsername">
+                                <i data-lucide="user" class="icon-sm"></i>
+                                Username
+                            </label>
                             <input type="text" id="registerUsername" name="username" required placeholder="johndoe">
                         </div>
 
                         <div class="form-group">
-                            <label for="registerEmail">Email</label>
+                            <label for="registerEmail">
+                                <i data-lucide="mail" class="icon-sm"></i>
+                                Email
+                            </label>
                             <input type="email" id="registerEmail" name="email" required placeholder="john@example.com">
                         </div>
 
                         <div class="form-group">
-                            <label for="registerPhone">Phone Number</label>
+                            <label for="registerPhone">
+                                <i data-lucide="phone" class="icon-sm"></i>
+                                Phone Number
+                            </label>
                             <input type="tel" id="registerPhone" name="phone" placeholder="+1234567890">
                         </div>
 
                         <div class="form-group">
-                            <label for="registerPassword">Password</label>
+                            <label for="registerPassword">
+                                <i data-lucide="lock" class="icon-sm"></i>
+                                Password
+                            </label>
                             <input type="password" id="registerPassword" name="password" required placeholder="At least 6 characters">
                         </div>
 
                         <div class="form-group">
-                            <label for="registerConfirmPassword">Confirm Password</label>
+                            <label for="registerConfirmPassword">
+                                <i data-lucide="shield-check" class="icon-sm"></i>
+                                Confirm Password
+                            </label>
                             <input type="password" id="registerConfirmPassword" name="confirmPassword" required placeholder="••••••••">
                         </div>
 
                         <button type="submit" class="liquid-btn">
-                            <span>Complete Registration</span> ➔
+                            <span>Complete Registration</span>
+                            <i data-lucide="arrow-right" class="icon-sm"></i>
                         </button>
                         <div class="loading" id="registerLoading">
                             <span class="spinner"></span> Creating profile...
@@ -451,7 +522,8 @@
                 </div>
 
                 <div class="footer-note">
-                    <p>Secured with end-to-end encrypted biometric telemetry</p>
+                    <i data-lucide="shield" class="icon-sm"></i>
+                    <span>Secured with end-to-end encrypted biometric telemetry</span>
                 </div>
             </div>
         </div>
@@ -548,17 +620,27 @@
             animate();
         })();
 
+        // Initialize Lucide Icons
+        if (window.lucide) {
+            lucide.createIcons();
+        }
+
         function switchTab(tab) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
             document.getElementById(tab).classList.add('active');
-            if (event && event.target) event.target.classList.add('active');
+            if (event && event.target) {
+                event.target.closest('.tab-btn').classList.add('active');
+            }
+            if (window.lucide) lucide.createIcons();
         }
 
         function showMessage(elementId, message, type) {
             const msgEl = document.getElementById(elementId);
-            msgEl.textContent = message;
+            const iconName = type === 'success' ? 'check-circle' : 'alert-circle';
+            msgEl.innerHTML = `<i data-lucide="${iconName}" class="icon-sm"></i><span>${message}</span>`;
             msgEl.className = `message ${type}`;
+            if (window.lucide) lucide.createIcons();
         }
 
         async function handleLogin(event) {
@@ -580,13 +662,13 @@
                 const data = await response.json();
 
                 if (data.success) {
-                    showMessage('loginMessage', '✅ Authentication verified. Initializing dashboard...', 'success');
+                    showMessage('loginMessage', 'Authentication verified. Initializing dashboard...', 'success');
                     setTimeout(() => window.location.href = '/', 1200);
                 } else {
-                    showMessage('loginMessage', '❌ ' + data.message, 'error');
+                    showMessage('loginMessage', data.message, 'error');
                 }
             } catch (error) {
-                showMessage('loginMessage', '❌ Connection error. Please try again.', 'error');
+                showMessage('loginMessage', 'Connection error. Please try again.', 'error');
             } finally {
                 loadingEl.style.display = 'none';
             }
@@ -603,7 +685,7 @@
             const loadingEl = document.getElementById('registerLoading');
 
             if (password !== confirmPassword) {
-                showMessage('registerMessage', '❌ Passwords do not match', 'error');
+                showMessage('registerMessage', 'Passwords do not match', 'error');
                 return;
             }
 
@@ -620,14 +702,14 @@
                 const data = await response.json();
 
                 if (data.success) {
-                    showMessage('registerMessage', '✅ Profile registered successfully! Redirecting to sign in...', 'success');
+                    showMessage('registerMessage', 'Profile registered successfully! Redirecting to sign in...', 'success');
                     document.getElementById('registerForm').reset();
                     setTimeout(() => switchTab('login'), 1500);
                 } else {
-                    showMessage('registerMessage', '❌ ' + data.message, 'error');
+                    showMessage('registerMessage', data.message, 'error');
                 }
             } catch (error) {
-                showMessage('registerMessage', '❌ Connection error. Please try again.', 'error');
+                showMessage('registerMessage', 'Connection error. Please try again.', 'error');
             } finally {
                 loadingEl.style.display = 'none';
             }

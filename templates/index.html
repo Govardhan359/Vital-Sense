@@ -9,6 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         :root {
             --bg-base: #05070f;
@@ -77,6 +78,12 @@
             letter-spacing: -0.02em;
         }
 
+        .navbar-brand .brand-logo-icon {
+            color: #00D9FF;
+            display: flex;
+            align-items: center;
+        }
+
         .navbar-brand .brand-logo-text {
             background: linear-gradient(135deg, #00D9FF 0%, #38BDF8 50%, #818CF8 100%);
             -webkit-background-clip: text;
@@ -100,7 +107,7 @@
             font-weight: 600;
             font-size: 13px;
             transition: all 0.25s ease;
-            display: flex;
+            display: inline-flex;
             align-items: center;
             gap: 6px;
             font-family: inherit;
@@ -122,20 +129,23 @@
         .navbar-right {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 12px;
         }
 
         .user-info {
             color: var(--text-main);
             font-weight: 600;
             font-size: 13px;
-            padding: 6px 12px;
+            padding: 6px 14px;
             background: rgba(255, 255, 255, 0.04);
             border: 1px solid rgba(255, 255, 255, 0.08);
             border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
 
-        /* Hero / Showcase Frame in #27272a Style */
+        /* Hero / Showcase Frame */
         .hero-section {
             margin: 24px auto 30px;
             max-width: 1400px;
@@ -416,9 +426,17 @@
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4), 0 0 20px rgba(0, 217, 255, 0.15);
         }
 
-        .stat-icon {
-            font-size: 26px;
-            margin-bottom: 8px;
+        .stat-icon-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            margin-bottom: 10px;
+            color: #38BDF8;
         }
 
         .stat-value {
@@ -444,7 +462,9 @@
         }
 
         label {
-            display: block;
+            display: flex;
+            align-items: center;
+            gap: 6px;
             margin-bottom: 6px;
             color: #CBD5E1;
             font-weight: 500;
@@ -479,52 +499,6 @@
             width: 100%;
         }
 
-        /* General Button Styles */
-        .btn {
-            padding: 10px 20px;
-            border: none;
-            border-radius: 9999px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.25s ease;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            font-family: inherit;
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, #00D9FF 0%, #10B981 100%);
-            color: #05070F;
-            font-weight: 700;
-            box-shadow: 0 0 20px rgba(0, 217, 255, 0.35);
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 0 30px rgba(0, 217, 255, 0.55);
-        }
-
-        .btn-secondary {
-            background: rgba(255, 255, 255, 0.06);
-            color: #E2E8F0;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-        }
-
-        .btn-secondary:hover {
-            background: rgba(255, 255, 255, 0.12);
-            color: #FFFFFF;
-        }
-
-        .btn-danger {
-            background: linear-gradient(135deg, #FF006E 0%, #EF4444 100%);
-            color: white;
-            padding: 6px 14px;
-            font-size: 12px;
-        }
-
         .btn-logout {
             padding: 8px 16px;
             background: linear-gradient(135deg, rgba(255, 0, 110, 0.2), rgba(239, 68, 68, 0.2));
@@ -535,6 +509,9 @@
             font-weight: 600;
             font-size: 12px;
             transition: all 0.25s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
 
         .btn-logout:hover {
@@ -589,6 +566,12 @@
             align-items: center;
         }
 
+        .med-details span {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
         .med-actions {
             display: flex;
             gap: 8px;
@@ -611,9 +594,11 @@
             box-shadow: 0 4px 15px rgba(16, 185, 129, 0.15);
         }
 
-        .tip-icon {
-            font-size: 20px;
+        .tip-icon-wrap {
+            color: #34D399;
             margin-bottom: 6px;
+            display: flex;
+            align-items: center;
         }
 
         .tip-title {
@@ -648,22 +633,26 @@
             display: none;
             font-size: 13px;
             font-weight: 500;
+            align-items: center;
+            gap: 8px;
         }
 
         .message.success {
             background: rgba(16, 185, 129, 0.15);
             color: #34D399;
             border: 1px solid rgba(16, 185, 129, 0.35);
+            display: flex;
         }
 
         .message.error {
             background: rgba(239, 68, 68, 0.15);
             color: #F87171;
             border: 1px solid rgba(239, 68, 68, 0.35);
+            display: flex;
         }
 
         .message.show {
-            display: block;
+            display: flex;
         }
 
         .empty-state {
@@ -673,9 +662,11 @@
         }
 
         .empty-state-icon {
-            font-size: 48px;
             margin-bottom: 12px;
             opacity: 0.6;
+            color: #94A3B8;
+            display: flex;
+            justify-content: center;
         }
 
         .empty-state-title {
@@ -691,6 +682,33 @@
 
         .full-width {
             grid-column: 1 / -1;
+        }
+
+        /* Lucide icon sizes */
+        .icon-xs {
+            width: 14px;
+            height: 14px;
+            stroke-width: 2;
+        }
+        .icon-sm {
+            width: 16px;
+            height: 16px;
+            stroke-width: 2;
+        }
+        .icon-md {
+            width: 20px;
+            height: 20px;
+            stroke-width: 2;
+        }
+        .icon-lg {
+            width: 26px;
+            height: 26px;
+            stroke-width: 2;
+        }
+        .icon-xl {
+            width: 42px;
+            height: 42px;
+            stroke-width: 1.75;
         }
 
         @media (max-width: 860px) {
@@ -721,32 +739,44 @@
     <!-- Top Navigation Bar -->
     <nav class="navbar">
         <a href="/" class="navbar-brand">
-            <span>💓</span>
+            <span class="brand-logo-icon"><i data-lucide="activity" class="icon-lg"></i></span>
             <span class="brand-logo-text">Vital Sense</span>
         </a>
         <div class="nav-menu">
             <button class="nav-item active" onclick="navigateTo('dashboard')">
-                <span>📊</span> Dashboard
+                <i data-lucide="layout-dashboard" class="icon-sm"></i>
+                <span>Dashboard</span>
             </button>
             <button class="nav-item" onclick="navigateTo('wellness')">
-                <span>✨</span> Wellness Hub
+                <i data-lucide="sparkles" class="icon-sm"></i>
+                <span>Wellness Hub</span>
             </button>
             <button class="nav-item" onclick="navigateTo('medicines')">
-                <span>💊</span> Medicines
+                <i data-lucide="pill" class="icon-sm"></i>
+                <span>Medicines</span>
             </button>
             <button class="nav-item" onclick="navigateTo('analytics')">
-                <span>📈</span> Analytics
+                <i data-lucide="line-chart" class="icon-sm"></i>
+                <span>Analytics</span>
             </button>
             <button class="nav-item" onclick="navigateTo('profile')">
-                <span>⚙️</span> Profile
+                <i data-lucide="settings" class="icon-sm"></i>
+                <span>Profile</span>
             </button>
         </div>
         <div class="navbar-right">
             <div class="user-info">
-                👤 <span id="username">Loading...</span>
+                <i data-lucide="user" class="icon-sm"></i>
+                <span id="username">Loading...</span>
             </div>
-            <button class="metal-btn" onclick="downloadReport()">📄 Export PDF</button>
-            <button class="btn-logout" onclick="logout()">Sign Out</button>
+            <button class="metal-btn" onclick="downloadReport()">
+                <i data-lucide="file-text" class="icon-sm"></i>
+                <span>Export PDF</span>
+            </button>
+            <button class="btn-logout" onclick="logout()">
+                <i data-lucide="log-out" class="icon-sm"></i>
+                <span>Sign Out</span>
+            </button>
         </div>
     </nav>
 
@@ -765,10 +795,13 @@
                 <p class="hero-subtitle">Unleashing intelligence through bold biometric telemetry, automated emergency alerts, and continuous AI monitoring.</p>
                 <div style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;">
                     <button class="liquid-btn" onclick="navigateTo('dashboard')">
-                        <span>⚡ Log Biometrics Now</span> ➔
+                        <i data-lucide="zap" class="icon-sm"></i>
+                        <span>Log Biometrics Now</span>
+                        <i data-lucide="arrow-right" class="icon-sm"></i>
                     </button>
                     <button class="metal-btn" onclick="navigateTo('profile')">
-                        <span>🚨 Emergency Settings</span>
+                        <i data-lucide="shield-alert" class="icon-sm"></i>
+                        <span>Emergency Settings</span>
                     </button>
                 </div>
             </div>
@@ -784,22 +817,30 @@
         <div id="dashboard" class="page active">
             <div class="stats-grid">
                 <div class="stat-card">
-                    <div class="stat-icon">❤️</div>
+                    <div class="stat-icon-wrap">
+                        <i data-lucide="heart-pulse" class="icon-md"></i>
+                    </div>
                     <div class="stat-value" id="dashHeartRate">--</div>
                     <div class="stat-label">Heart Rate (BPM)</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-icon">🫁</div>
+                    <div class="stat-icon-wrap">
+                        <i data-lucide="wind" class="icon-md"></i>
+                    </div>
                     <div class="stat-value" id="dashSpO2">--</div>
                     <div class="stat-label">SpO2 Level (%)</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-icon">😌</div>
+                    <div class="stat-icon-wrap">
+                        <i data-lucide="gauge" class="icon-md"></i>
+                    </div>
                     <div class="stat-value" id="dashStress">--</div>
                     <div class="stat-label">Stress Index (0-10)</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-icon">⭐</div>
+                    <div class="stat-icon-wrap">
+                        <i data-lucide="award" class="icon-md"></i>
+                    </div>
                     <div class="stat-value" id="dashHealthScore">--</div>
                     <div class="stat-label">Vitality Score (/100)</div>
                 </div>
@@ -810,26 +851,39 @@
                 <div class="card">
                     <div class="card-header">
                         <div>
-                            <h2 class="card-title">📊 Record New Vitals</h2>
+                            <h2 class="card-title">
+                                <i data-lucide="activity" class="icon-md"></i>
+                                <span>Record New Vitals</span>
+                            </h2>
                             <p class="card-subtitle">Biometric readings sync directly with emergency triggers</p>
                         </div>
                     </div>
                     <div class="message" id="vitalsMessage"></div>
                     <form id="vitalsForm" onsubmit="submitVitals(event)">
                         <div class="form-group">
-                            <label for="heartRate">Heart Rate (BPM)</label>
+                            <label for="heartRate">
+                                <i data-lucide="heart" class="icon-xs"></i>
+                                Heart Rate (BPM)
+                            </label>
                             <input type="number" id="heartRate" min="40" max="200" required placeholder="e.g. 72">
                         </div>
                         <div class="form-group">
-                            <label for="spo2">Oxygen Saturation SpO2 (%)</label>
+                            <label for="spo2">
+                                <i data-lucide="wind" class="icon-xs"></i>
+                                Oxygen Saturation SpO2 (%)
+                            </label>
                             <input type="number" id="spo2" min="80" max="100" required placeholder="e.g. 98">
                         </div>
                         <div class="form-group">
-                            <label for="stressLevel">Perceived Stress (0 - 10)</label>
+                            <label for="stressLevel">
+                                <i data-lucide="smile" class="icon-xs"></i>
+                                Perceived Stress (0 - 10)
+                            </label>
                             <input type="number" id="stressLevel" min="0" max="10" required placeholder="e.g. 3">
                         </div>
                         <button type="submit" class="liquid-btn btn-full">
-                            <span>✅ Sync &amp; Evaluate Vitals</span>
+                            <i data-lucide="check-circle" class="icon-sm"></i>
+                            <span>Sync &amp; Evaluate Vitals</span>
                         </button>
                     </form>
                 </div>
@@ -838,18 +892,25 @@
                 <div class="card">
                     <div class="card-header">
                         <div>
-                            <h2 class="card-title">💡 Real-Time Insights</h2>
+                            <h2 class="card-title">
+                                <i data-lucide="lightbulb" class="icon-md"></i>
+                                <span>Real-Time Insights</span>
+                            </h2>
                             <p class="card-subtitle">Dynamic personalized guidance</p>
                         </div>
                     </div>
                     <div id="quickTips">
                         <div class="tip-card">
-                            <div class="tip-icon">💧</div>
+                            <div class="tip-icon-wrap">
+                                <i data-lucide="droplets" class="icon-md"></i>
+                            </div>
                             <div class="tip-title">Hydration Check</div>
                             <div class="tip-content">Aim for 2.5L water today to maintain cardiovascular balance.</div>
                         </div>
                         <div class="tip-card">
-                            <div class="tip-icon">🚶</div>
+                            <div class="tip-icon-wrap">
+                                <i data-lucide="footprints" class="icon-md"></i>
+                            </div>
                             <div class="tip-title">Cardio Walk</div>
                             <div class="tip-content">A 20-minute brisk walk stabilizes resting pulse rate.</div>
                         </div>
@@ -860,16 +921,22 @@
                 <div class="card full-width">
                     <div class="card-header">
                         <div>
-                            <h2 class="card-title">💊 Scheduled Prescriptions</h2>
+                            <h2 class="card-title">
+                                <i data-lucide="pill" class="icon-md"></i>
+                                <span>Scheduled Prescriptions</span>
+                            </h2>
                             <p class="card-subtitle">Automated dosage timetable</p>
                         </div>
                         <button class="metal-btn" onclick="navigateTo('medicines')">
-                            <span>➕ Add Medicine</span>
+                            <i data-lucide="plus-circle" class="icon-sm"></i>
+                            <span>Add Medicine</span>
                         </button>
                     </div>
                     <div class="med-list" id="dashboardMedicines">
                         <div class="empty-state">
-                            <div class="empty-state-icon">💊</div>
+                            <div class="empty-state-icon">
+                                <i data-lucide="pill" class="icon-xl"></i>
+                            </div>
                             <div class="empty-state-title">No scheduled prescriptions</div>
                             <div class="empty-state-text">Add your prescription reminders to stay on track</div>
                         </div>
@@ -883,7 +950,10 @@
             <div class="card">
                 <div class="card-header">
                     <div>
-                        <h2 class="card-title">✨ AI Health Diagnostics &amp; Wellness</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="sparkles" class="icon-md"></i>
+                            <span>AI Health Diagnostics &amp; Wellness</span>
+                        </h2>
                         <p class="card-subtitle">Conversational intelligence powered by OpenAI</p>
                     </div>
                 </div>
@@ -893,21 +963,30 @@
             <div class="grid" style="margin-top: 24px;">
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">🥗 Nutrition &amp; Diet</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="apple" class="icon-md"></i>
+                            <span>Nutrition &amp; Diet</span>
+                        </h2>
                     </div>
                     <div id="dietRecommendations"></div>
                 </div>
 
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">🏃 Physical Activity</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="flame" class="icon-md"></i>
+                            <span>Physical Activity</span>
+                        </h2>
                     </div>
                     <div id="exerciseRecommendations"></div>
                 </div>
 
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">😴 Sleep &amp; Circadian Health</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="moon" class="icon-md"></i>
+                            <span>Sleep &amp; Circadian Health</span>
+                        </h2>
                     </div>
                     <div id="lifestyleRecommendations"></div>
                 </div>
@@ -919,24 +998,39 @@
             <div class="grid">
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">💊 Add Prescription Reminder</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="pill" class="icon-md"></i>
+                            <span>Add Prescription Reminder</span>
+                        </h2>
                     </div>
                     <div class="message" id="medMessage"></div>
                     <form id="medicineForm" onsubmit="addMedicine(event)">
                         <div class="form-group">
-                            <label for="medName">Medicine / Supplement Name</label>
+                            <label for="medName">
+                                <i data-lucide="tag" class="icon-xs"></i>
+                                Medicine / Supplement Name
+                            </label>
                             <input type="text" id="medName" required placeholder="e.g., Amoxicillin / Vitamin D3">
                         </div>
                         <div class="form-group">
-                            <label for="medTime">Reminder Time (24-Hour)</label>
+                            <label for="medTime">
+                                <i data-lucide="clock" class="icon-xs"></i>
+                                Reminder Time (24-Hour)
+                            </label>
                             <input type="time" id="medTime" required>
                         </div>
                         <div class="form-group">
-                            <label for="medDosage">Dosage</label>
+                            <label for="medDosage">
+                                <i data-lucide="flask-conical" class="icon-xs"></i>
+                                Dosage
+                            </label>
                             <input type="text" id="medDosage" placeholder="e.g., 500mg, 1 Capsule" required>
                         </div>
                         <div class="form-group">
-                            <label for="medFrequency">Frequency</label>
+                            <label for="medFrequency">
+                                <i data-lucide="repeat" class="icon-xs"></i>
+                                Frequency
+                            </label>
                             <select id="medFrequency" required>
                                 <option value="daily">Daily</option>
                                 <option value="twice">Twice Daily</option>
@@ -945,11 +1039,15 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label for="medNotes">Special Instructions (Optional)</label>
+                            <label for="medNotes">
+                                <i data-lucide="file-text" class="icon-xs"></i>
+                                Special Instructions (Optional)
+                            </label>
                             <textarea id="medNotes" rows="3" placeholder="e.g., Take after food with warm water"></textarea>
                         </div>
                         <button type="submit" class="liquid-btn btn-full">
-                            <span>➕ Schedule Reminder</span>
+                            <i data-lucide="plus-circle" class="icon-sm"></i>
+                            <span>Schedule Reminder</span>
                         </button>
                     </form>
                 </div>
@@ -957,7 +1055,10 @@
                 <div class="card">
                     <div class="card-header">
                         <div>
-                            <h2 class="card-title">📋 Active Medications</h2>
+                            <h2 class="card-title">
+                                <i data-lucide="clipboard-list" class="icon-md"></i>
+                                <span>Active Medications</span>
+                            </h2>
                             <p class="card-subtitle">Real-time scheduled dose list</p>
                         </div>
                     </div>
@@ -971,7 +1072,10 @@
             <div class="card full-width">
                 <div class="card-header">
                     <div>
-                        <h2 class="card-title">📈 Longitudinal Biometric Analytics</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="line-chart" class="icon-md"></i>
+                            <span>Longitudinal Biometric Analytics</span>
+                        </h2>
                         <p class="card-subtitle">Continuous trends across heart rate, oxygenation, and stress</p>
                     </div>
                 </div>
@@ -997,14 +1101,20 @@
             <div class="grid" style="margin-top: 24px;">
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">📊 7-Day Performance Summary</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="calendar-days" class="icon-md"></i>
+                            <span>7-Day Performance Summary</span>
+                        </h2>
                     </div>
                     <div id="weeklySummary"></div>
                 </div>
 
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">🎯 Biometric Health Goals</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="target" class="icon-md"></i>
+                            <span>Biometric Health Goals</span>
+                        </h2>
                     </div>
                     <div id="healthGoals"></div>
                 </div>
@@ -1016,42 +1126,61 @@
             <div class="grid">
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">👤 Patient Profile</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="user" class="icon-md"></i>
+                            <span>Patient Profile</span>
+                        </h2>
                     </div>
                     <div class="message" id="profileMessage"></div>
                     <form id="profileForm" onsubmit="updateProfile(event)">
                         <div class="form-group">
-                            <label for="profileUsername">System Identifier / Username</label>
+                            <label for="profileUsername">
+                                <i data-lucide="fingerprint" class="icon-xs"></i>
+                                System Identifier / Username
+                            </label>
                             <input type="text" id="profileUsername" readonly style="opacity: 0.6; cursor: not-allowed;" placeholder="Username">
                         </div>
                         <div class="form-group">
-                            <label for="profileName">Legal Full Name</label>
+                            <label for="profileName">
+                                <i data-lucide="id-card" class="icon-xs"></i>
+                                Legal Full Name
+                            </label>
                             <input type="text" id="profileName" required placeholder="Full Name">
                         </div>
                         <div class="form-group">
-                            <label for="profileEmail">Primary Email (For Health Alerts)</label>
+                            <label for="profileEmail">
+                                <i data-lucide="mail" class="icon-xs"></i>
+                                Primary Email (For Health Alerts)
+                            </label>
                             <input type="email" id="profileEmail" required placeholder="email@example.com">
                         </div>
                         <div class="form-group">
-                            <label for="profilePhone">Phone Number (SMS Notifications)</label>
+                            <label for="profilePhone">
+                                <i data-lucide="phone" class="icon-xs"></i>
+                                Phone Number (SMS Notifications)
+                            </label>
                             <input type="tel" id="profilePhone" placeholder="+1234567890">
                         </div>
                         <button type="submit" class="liquid-btn btn-full">
-                            <span>💾 Save Profile Updates</span>
+                            <i data-lucide="save" class="icon-sm"></i>
+                            <span>Save Profile Updates</span>
                         </button>
                     </form>
                 </div>
 
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">🚨 Emergency Contacts Network</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="shield-alert" class="icon-md"></i>
+                            <span>Emergency Contacts Network</span>
+                        </h2>
                     </div>
                     <!-- Info banner explaining the alert flow -->
                     <div style="background: linear-gradient(135deg, rgba(239,68,68,0.15), rgba(239,68,68,0.05));
                                 border: 1px solid rgba(239,68,68,0.35); border-radius: 12px;
                                 padding: 12px 16px; margin-bottom: 18px; display: flex;
                                 align-items: flex-start; gap: 10px;">
-                        <span style="font-size: 20px; flex-shrink: 0;">🔔</span>
+                        <i data-lucide="bell" class="icon-md" style="color: #F87171; flex-shrink: 0; margin-top: 2px;"></i>
                         <div>
                             <p style="margin: 0 0 4px; font-weight: 700; color: #F87171; font-size: 13px;">Automatic Emergency Dispatch Active</p>
                             <p style="margin: 0; color: #CBD5E1; font-size: 12px; line-height: 1.5;">
@@ -1062,23 +1191,36 @@
                     <div class="message" id="emergencyMessage"></div>
                     <form id="emergencyForm" onsubmit="addEmergencyContact(event)">
                         <div class="form-group">
-                            <label for="emergencyName">Contact Name / Physician</label>
+                            <label for="emergencyName">
+                                <i data-lucide="user-check" class="icon-xs"></i>
+                                Contact Name / Physician
+                            </label>
                             <input type="text" id="emergencyName" required placeholder="e.g. Dr. Smith / Family Member">
                         </div>
                         <div class="form-group">
-                            <label for="emergencyPhone">Phone Number</label>
+                            <label for="emergencyPhone">
+                                <i data-lucide="phone" class="icon-xs"></i>
+                                Phone Number
+                            </label>
                             <input type="tel" id="emergencyPhone" required placeholder="+1234567890">
                         </div>
                         <div class="form-group">
-                            <label for="emergencyEmail">Email Address</label>
+                            <label for="emergencyEmail">
+                                <i data-lucide="mail" class="icon-xs"></i>
+                                Email Address
+                            </label>
                             <input type="email" id="emergencyEmail" placeholder="doctor@clinic.com or family@gmail.com">
                         </div>
                         <div class="form-group">
-                            <label for="emergencyRelation">Relationship</label>
+                            <label for="emergencyRelation">
+                                <i data-lucide="heart-handshake" class="icon-xs"></i>
+                                Relationship
+                            </label>
                             <input type="text" id="emergencyRelation" placeholder="e.g. Primary Physician, Guardian, Relative">
                         </div>
                         <button type="submit" class="liquid-btn btn-full">
-                            <span>➕ Add Emergency Contact</span>
+                            <i data-lucide="user-plus" class="icon-sm"></i>
+                            <span>Add Emergency Contact</span>
                         </button>
                     </form>
                     <div id="emergencyContactsList" style="margin-top: 20px;"></div>
@@ -1086,7 +1228,10 @@
 
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">⚙️ Notification Channels</h2>
+                        <h2 class="card-title">
+                            <i data-lucide="bell" class="icon-md"></i>
+                            <span>Notification Channels</span>
+                        </h2>
                     </div>
                     <form id="notificationForm">
                         <div class="form-group">
@@ -1108,7 +1253,8 @@
                             </label>
                         </div>
                         <button type="button" class="metal-btn btn-full" style="margin-top: 10px;" onclick="saveNotificationSettings()">
-                            <span>💾 Save Notification Preferences</span>
+                            <i data-lucide="save" class="icon-sm"></i>
+                            <span>Save Notification Preferences</span>
                         </button>
                     </form>
                 </div>
@@ -1207,6 +1353,13 @@
             animate();
         })();
 
+        // Initialize Lucide Icons
+        function refreshIcons() {
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        }
+
         // Global State
         let currentPage = 'dashboard';
         let chart = null;
@@ -1222,11 +1375,11 @@
             const targetPage = document.getElementById(page);
             if (targetPage) targetPage.classList.add('active');
             
-            // Highlight nav button
             const navBtn = Array.from(document.querySelectorAll('.nav-item')).find(el => el.getAttribute('onclick')?.includes(page));
             if (navBtn) navBtn.classList.add('active');
             
             currentPage = page;
+            refreshIcons();
             
             if (page === 'wellness') loadWellnessRecommendations();
             if (page === 'analytics') loadAnalytics();
@@ -1240,6 +1393,7 @@
             await loadMedicines();
             await loadEmergencyContacts();
             updateDashboard();
+            refreshIcons();
         }
 
         // Load User Info
@@ -1274,15 +1428,15 @@
 
                 const data = await response.json();
                 if (data.success) {
-                    showMessage('vitalsMessage', '✅ Biometrics logged & evaluated. Alert network updated.', 'success');
+                    showMessage('vitalsMessage', 'Biometrics logged & evaluated. Alert network updated.', 'success');
                     document.getElementById('vitalsForm').reset();
                     await loadVitals();
                     updateDashboard();
                 } else {
-                    showMessage('vitalsMessage', '❌ ' + data.message, 'error');
+                    showMessage('vitalsMessage', data.message, 'error');
                 }
             } catch (error) {
-                showMessage('vitalsMessage', '❌ Connection error', 'error');
+                showMessage('vitalsMessage', 'Connection error', 'error');
             }
         }
 
@@ -1307,6 +1461,7 @@
             document.getElementById('dashHealthScore').textContent = 100 - (latest.stressScore || 0);
 
             updateQuickTips(latest);
+            refreshIcons();
         }
 
         // Update Quick Tips
@@ -1315,7 +1470,7 @@
             
             if (vitals.heartRate > 100) {
                 tips.push({
-                    icon: '🫀',
+                    icon: 'heart-pulse',
                     title: 'Elevated Heart Rate',
                     content: 'Pulse exceeds baseline. Practice 4-7-8 breathing and rest.'
                 });
@@ -1323,7 +1478,7 @@
             
             if (vitals.spo2 < 95) {
                 tips.push({
-                    icon: '🫁',
+                    icon: 'wind',
                     title: 'Hypoxia Risk Detected',
                     content: 'Oxygen saturation is below 95%. Emergency contacts alerted if persistent.'
                 });
@@ -1331,7 +1486,7 @@
             
             if (vitals.stressLevel > 7) {
                 tips.push({
-                    icon: '😌',
+                    icon: 'smile',
                     title: 'High Stress Load',
                     content: 'Step away from screens for a 15-minute mindfulness break.'
                 });
@@ -1339,7 +1494,7 @@
 
             if (tips.length === 0) {
                 tips.push({
-                    icon: '✨',
+                    icon: 'sparkles',
                     title: 'Optimal Biometrics',
                     content: 'All measured parameters are within standard clinical bounds.'
                 });
@@ -1347,13 +1502,16 @@
 
             const tipsHtml = tips.map(tip => `
                 <div class="tip-card">
-                    <div class="tip-icon">${tip.icon}</div>
+                    <div class="tip-icon-wrap">
+                        <i data-lucide="${tip.icon}" class="icon-md"></i>
+                    </div>
                     <div class="tip-title">${tip.title}</div>
                     <div class="tip-content">${tip.content}</div>
                 </div>
             `).join('');
 
             document.getElementById('quickTips').innerHTML = tipsHtml;
+            refreshIcons();
         }
 
         // Medicine Functions
@@ -1375,13 +1533,13 @@
 
                 const data = await response.json();
                 if (data.success) {
-                    showMessage('medMessage', '✅ Prescription reminder scheduled successfully!', 'success');
+                    showMessage('medMessage', 'Prescription reminder scheduled successfully!', 'success');
                     document.getElementById('medicineForm').reset();
                     await loadMedicines();
                     updateDashboard();
                 }
             } catch (error) {
-                showMessage('medMessage', '❌ Connection error', 'error');
+                showMessage('medMessage', 'Connection error', 'error');
             }
         }
 
@@ -1402,13 +1560,16 @@
             if (!userMedicines || userMedicines.length === 0) {
                 const empty = `
                     <div class="empty-state">
-                        <div class="empty-state-icon">💊</div>
+                        <div class="empty-state-icon">
+                            <i data-lucide="pill" class="icon-xl"></i>
+                        </div>
                         <div class="empty-state-title">No medicines scheduled</div>
                         <div class="empty-state-text">Add your prescription reminders to activate telemetry alerts</div>
                     </div>
                 `;
                 if (list) list.innerHTML = empty;
                 if (dashList) dashList.innerHTML = empty;
+                refreshIcons();
                 return;
             }
 
@@ -1419,15 +1580,21 @@
                         <div class="med-info">
                             <div class="med-name">${med.name}</div>
                             <div class="med-details">
-                                <span>⏰ ${med.time}</span>
-                                <span>💊 ${med.dosage}</span>
+                                <span><i data-lucide="clock" class="icon-xs"></i> ${med.time}</span>
+                                <span><i data-lucide="pill" class="icon-xs"></i> ${med.dosage}</span>
                                 <span style="background:rgba(0,217,255,0.15);color:#38BDF8;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;">${med.frequency || 'Daily'}</span>
                             </div>
                             ${lastTakenLabel}
                         </div>
                         <div class="med-actions">
-                            <button class="metal-btn" onclick="markTaken(${med.id})">Mark Taken</button>
-                            <button class="metal-btn metal-btn-danger" onclick="deleteMedicine(${med.id})">Remove</button>
+                            <button class="metal-btn" onclick="markTaken(${med.id})">
+                                <i data-lucide="check" class="icon-xs"></i>
+                                <span>Mark Taken</span>
+                            </button>
+                            <button class="metal-btn metal-btn-danger" onclick="deleteMedicine(${med.id})">
+                                <i data-lucide="trash-2" class="icon-xs"></i>
+                                <span>Remove</span>
+                            </button>
                         </div>
                     </div>
                 `;
@@ -1435,6 +1602,7 @@
 
             if (list) list.innerHTML = html;
             if (dashList) dashList.innerHTML = html;
+            refreshIcons();
         }
 
         async function markTaken(id) {
@@ -1445,11 +1613,11 @@
                 });
                 const data = await resp.json();
                 if (data.success) {
-                    showMessage('medMessage', '✅ Dose logged as completed', 'success');
+                    showMessage('medMessage', 'Dose logged as completed', 'success');
                     await loadMedicines();
                 }
             } catch (err) {
-                showMessage('medMessage', '❌ Connection error', 'error');
+                showMessage('medMessage', 'Connection error', 'error');
             }
         }
 
@@ -1467,11 +1635,14 @@
             if (!userVitals || userVitals.length === 0) {
                 document.getElementById('wellnessContent').innerHTML = `
                     <div class="empty-state">
-                        <div class="empty-state-icon">✨</div>
+                        <div class="empty-state-icon">
+                            <i data-lucide="sparkles" class="icon-xl"></i>
+                        </div>
                         <div class="empty-state-title">No Vitals Recorded Yet</div>
                         <div class="empty-state-text">Log your baseline vitals to activate AI diagnostics</div>
                     </div>
                 `;
+                refreshIcons();
                 return;
             }
 
@@ -1480,7 +1651,10 @@
             const chatHTML = `
                 <div style="background:rgba(10,14,26,0.8);border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.06);">
                     <div id="chatHistory" style="max-height:300px; overflow:auto; padding:12px; background:rgba(6,9,18,0.9); border-radius:10px; margin-bottom:12px; color:#F1F5F9; border:1px solid rgba(255,255,255,0.05); font-size:13px; line-height:1.5;">
-                        <p style="color:#94A3B8;">🤖 <strong>AI Companion:</strong> Hello! Ask me anything regarding your telemetry, sleep optimization, medication interactions, or stress reduction.</p>
+                        <p style="color:#94A3B8; display:flex; align-items:center; gap:6px;">
+                            <i data-lucide="bot" class="icon-sm" style="color:#00D9FF;"></i>
+                            <span><strong>AI Companion:</strong> Hello! Ask me anything regarding your telemetry, sleep optimization, medication interactions, or stress reduction.</span>
+                        </p>
                     </div>
                     <div style="display:flex; gap:8px; margin-bottom:10px; align-items:center;">
                         <select id="targetLang" style="background:rgba(15,23,42,0.9);color:#F1F5F9;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);font-size:12px;">
@@ -1491,12 +1665,16 @@
                             <option value="hi">Hindi</option>
                             <option value="zh">Chinese</option>
                         </select>
-                        <button id="clearChat" class="metal-btn">Clear History</button>
+                        <button id="clearChat" class="metal-btn">
+                            <i data-lucide="rotate-ccw" class="icon-xs"></i>
+                            <span>Clear History</span>
+                        </button>
                     </div>
                     <textarea id="chatInput" rows="3" placeholder="Ask about biometric readings, nutrition, or wellness..."></textarea>
                     <div style="display:flex; justify-content:flex-end; margin-top:10px;">
                         <button id="sendChat" class="liquid-btn">
-                            <span>Send Query</span> ➔
+                            <span>Send Query</span>
+                            <i data-lucide="send" class="icon-sm"></i>
                         </button>
                     </div>
                 </div>
@@ -1508,7 +1686,9 @@
             const diet = generateDietRecommendations(latest);
             document.getElementById('dietRecommendations').innerHTML = diet.map(tip => `
                 <div class="tip-card">
-                    <div class="tip-icon">${tip.icon}</div>
+                    <div class="tip-icon-wrap">
+                        <i data-lucide="${tip.icon}" class="icon-md"></i>
+                    </div>
                     <div class="tip-title">${tip.title}</div>
                     <div class="tip-content">${tip.content}</div>
                 </div>
@@ -1517,7 +1697,9 @@
             const exercise = generateExerciseRecommendations(latest);
             document.getElementById('exerciseRecommendations').innerHTML = exercise.map(tip => `
                 <div class="tip-card">
-                    <div class="tip-icon">${tip.icon}</div>
+                    <div class="tip-icon-wrap">
+                        <i data-lucide="${tip.icon}" class="icon-md"></i>
+                    </div>
                     <div class="tip-title">${tip.title}</div>
                     <div class="tip-content">${tip.content}</div>
                 </div>
@@ -1526,40 +1708,44 @@
             const lifestyle = generateLifestyleRecommendations(latest);
             document.getElementById('lifestyleRecommendations').innerHTML = lifestyle.map(tip => `
                 <div class="tip-card">
-                    <div class="tip-icon">${tip.icon}</div>
+                    <div class="tip-icon-wrap">
+                        <i data-lucide="${tip.icon}" class="icon-md"></i>
+                    </div>
                     <div class="tip-title">${tip.title}</div>
                     <div class="tip-content">${tip.content}</div>
                 </div>
             `).join('');
+
+            refreshIcons();
         }
 
         function generateDietRecommendations(vitals) {
             const tips = [];
             if (vitals.heartRate > 100) {
-                tips.push({ icon: '🥗', title: 'Cardiovascular Support', content: 'Incorporate potassium-rich avocados, leafy greens, and wild salmon.' });
+                tips.push({ icon: 'apple', title: 'Cardiovascular Support', content: 'Incorporate potassium-rich avocados, leafy greens, and wild salmon.' });
             }
             if (vitals.stressLevel > 6) {
-                tips.push({ icon: '🍵', title: 'Cortisol Management', content: 'Sip on chamomile or matcha green tea; avoid high caffeine afternoon drinks.' });
+                tips.push({ icon: 'cup-soda', title: 'Cortisol Management', content: 'Sip on chamomile or matcha green tea; avoid high caffeine afternoon drinks.' });
             }
-            tips.push({ icon: '💧', title: 'Cellular Hydration', content: 'Maintain steady electrolyte and water balance throughout the day.' });
+            tips.push({ icon: 'droplets', title: 'Cellular Hydration', content: 'Maintain steady electrolyte and water balance throughout the day.' });
             return tips;
         }
 
         function generateExerciseRecommendations(vitals) {
             const tips = [];
             if (vitals.stressLevel > 6) {
-                tips.push({ icon: '🧘', title: 'Vagal Nerve Activation', content: 'Perform 15 minutes of guided diaphragmatic breathing or gentle yoga.' });
+                tips.push({ icon: 'heart', title: 'Vagal Nerve Activation', content: 'Perform 15 minutes of guided diaphragmatic breathing or gentle yoga.' });
             }
-            tips.push({ icon: '🚶', title: 'Aerobic Base Building', content: 'A 30-minute steady-state walk at Zone 2 exertion strengthens cardiac output.' });
+            tips.push({ icon: 'footprints', title: 'Aerobic Base Building', content: 'A 30-minute steady-state walk at Zone 2 exertion strengthens cardiac output.' });
             return tips;
         }
 
         function generateLifestyleRecommendations(vitals) {
             const tips = [];
             if (vitals.stressLevel > 7) {
-                tips.push({ icon: '😴', title: 'Sleep Architecture', content: 'Aim for consistent 8-hour sleep cycles in a cool, pitch-dark room.' });
+                tips.push({ icon: 'moon', title: 'Sleep Architecture', content: 'Aim for consistent 8-hour sleep cycles in a cool, pitch-dark room.' });
             }
-            tips.push({ icon: '📱', title: 'Blue Light Regulation', content: 'Eliminate screen exposure 45 minutes prior to sleep.' });
+            tips.push({ icon: 'smartphone', title: 'Blue Light Regulation', content: 'Eliminate screen exposure 45 minutes prior to sleep.' });
             return tips;
         }
 
@@ -1596,15 +1782,21 @@
                         </div>
                     `;
                 } else {
-                    weeklyEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📅</div><div class="empty-state-title">No weekly records</div><div class="empty-state-text">Sync vitals to calculate longitudinal trends</div></div>';
+                    weeklyEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i data-lucide="calendar" class="icon-xl"></i></div><div class="empty-state-title">No weekly records</div><div class="empty-state-text">Sync vitals to calculate longitudinal trends</div></div>';
                 }
 
                 const goalsEl = document.getElementById('healthGoals');
                 if (data && data.goals && data.goals.length > 0) {
-                    goalsEl.innerHTML = data.goals.map(g => `<div class="tip-card"><div class="tip-title">${g}</div></div>`).join('');
+                    goalsEl.innerHTML = data.goals.map(g => `
+                        <div class="tip-card">
+                            <div class="tip-icon-wrap"><i data-lucide="target" class="icon-sm"></i></div>
+                            <div class="tip-title">${g}</div>
+                        </div>
+                    `).join('');
                 } else {
                     goalsEl.innerHTML = '<p style="color:#94A3B8; font-size:13px;">Optimal consistency. All primary targets are on track!</p>';
                 }
+                refreshIcons();
             } catch (err) {
                 console.error('Error loading weekly data:', err);
             }
@@ -1709,13 +1901,13 @@
                 });
                 const data = await resp.json();
                 if (data.success) {
-                    showMessage('profileMessage', '✅ Profile records synchronized successfully!', 'success');
+                    showMessage('profileMessage', 'Profile records synchronized successfully!', 'success');
                     await loadUserInfo();
                 } else {
-                    showMessage('profileMessage', '❌ Failed to update profile', 'error');
+                    showMessage('profileMessage', 'Failed to update profile', 'error');
                 }
             } catch (err) {
-                showMessage('profileMessage', '❌ Connection error', 'error');
+                showMessage('profileMessage', 'Connection error', 'error');
             }
         }
 
@@ -1739,13 +1931,13 @@
                     document.getElementById('emergencyForm').reset();
                     await loadEmergencyContacts();
                     showMessage('emergencyMessage',
-                        '✅ Emergency contact registered! An activation email & SMS confirmation have been dispatched.',
+                        'Emergency contact registered! An activation email & SMS confirmation have been dispatched.',
                         'success');
                 } else {
-                    showMessage('emergencyMessage', '❌ Failed to add contact', 'error');
+                    showMessage('emergencyMessage', 'Failed to add contact', 'error');
                 }
             } catch (err) {
-                showMessage('emergencyMessage', '❌ Connection error', 'error');
+                showMessage('emergencyMessage', 'Connection error', 'error');
             }
         }
 
@@ -1774,23 +1966,30 @@
                 <div class="med-item" style="margin-top: 10px;">
                     <div class="med-info">
                         <div class="med-name" style="display: flex; align-items: center; gap: 8px;">
-                            ${contact.name} (${contact.relation || 'Contact'})
+                            <span>${contact.name} (${contact.relation || 'Contact'})</span>
                             <span style="font-size: 10px; font-weight: 700; padding: 2px 8px;
                                          border-radius: 20px; background: rgba(239,68,68,0.2);
                                          color: #F87171; border: 1px solid rgba(239,68,68,0.4);
-                                         white-space: nowrap;">🚨 Alert Network Active</span>
+                                         display: inline-flex; align-items: center; gap: 4px;">
+                                <i data-lucide="shield-alert" class="icon-xs"></i>
+                                Alert Network Active
+                            </span>
                         </div>
                         <div class="med-details">
-                            <span>📞 ${contact.phone}</span>
-                            ${contact.email ? `<span>✉️ ${contact.email}</span>` : ''}
+                            <span><i data-lucide="phone" class="icon-xs"></i> ${contact.phone}</span>
+                            ${contact.email ? `<span><i data-lucide="mail" class="icon-xs"></i> ${contact.email}</span>` : ''}
                         </div>
                         <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">
                             Enrolled to receive <strong style="color: #F1F5F9;">Email${contact.phone ? ' & SMS' : ''}</strong> on critical threshold events
                         </div>
                     </div>
-                    <button class="metal-btn metal-btn-danger" onclick="removeEmergencyContact(${contact.id})">Remove</button>
+                    <button class="metal-btn metal-btn-danger" onclick="removeEmergencyContact(${contact.id})">
+                        <i data-lucide="trash-2" class="icon-xs"></i>
+                        <span>Remove</span>
+                    </button>
                 </div>
             `).join('');
+            refreshIcons();
         }
 
         async function removeEmergencyContact(id) {
@@ -1803,7 +2002,7 @@
         }
 
         function saveNotificationSettings() {
-            alert('✅ Notification channels updated successfully!');
+            alert('Notification channels updated successfully!');
         }
 
         async function downloadReport() {
@@ -1831,8 +2030,10 @@
         function showMessage(elementId, message, type) {
             const msgEl = document.getElementById(elementId);
             if (!msgEl) return;
-            msgEl.textContent = message; 
+            const iconName = type === 'success' ? 'check-circle' : 'alert-circle';
+            msgEl.innerHTML = `<i data-lucide="${iconName}" class="icon-sm"></i><span>${message}</span>`;
             msgEl.className = `message ${type} show`;
+            refreshIcons();
             setTimeout(() => msgEl.classList.remove('show'), 4000);
         }
 
