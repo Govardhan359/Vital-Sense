@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Today's Reminders — Vital Sense</title>
+  <style>
+    body{font-family:Segoe UI,Roboto,Arial;margin:20px;background:#0F1428;color:#E0E0E0}
+    .container{max-width:900px;margin:0 auto}
+    h1{color:#00D9FF}
+    .card{background:#1A1F3A;padding:18px;border-radius:10px;border:1px solid #2A2F4A;margin-bottom:12px}
+    ul{margin-left:18px}
+    a.back{color:#00D9FF;text-decoration:none;margin-bottom:12px;display:inline-block}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a class="back" href="/">← Back to Dashboard</a>
+    <h1>Today's Reminders</h1>
+    <div id="remindersList" class="card">Loading...</div>
+  </div>
+
+  <script>
+    async function loadToday() {
+      try {
+        const resp = await fetch('/api/reminders/today', { credentials: 'include' });
+        const data = await resp.json();
+        const el = document.getElementById('remindersList');
+        const list = (data && data.today) || [];
+        if (!list.length) {
+          el.innerHTML = '<p style="color:#999">No reminders for today.</p>';
+          return;
+        }
+        el.innerHTML = '<ul>' + list.map(i => `<li><strong>${i.time}</strong> — ${i.name} (${i.dosage}) <small style="color:#A0A0A0">[${i.frequency}]</small></li>`).join('') + '</ul>';
+      } catch (e) {
+        document.getElementById('remindersList').innerText = 'Failed to load reminders.';
+      }
+    }
+    window.addEventListener('load', loadToday);
+  </script>
+</body>
+</html>

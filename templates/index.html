@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vital Sense - Health Monitoring Platform</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0A0E27 0%, #1A1F3A 100%);
+            min-height: 100vh;
+            color: #E0E0E0;
+        }
+
+        /* Navigation Bar */
+        .navbar {
+            background: #1A1F3A;
+            border-bottom: 2px solid #00D9FF;
+            padding: 15px 30px;
+            box-shadow: 0 0 20px rgba(0, 217, 255, 0.15);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .navbar-brand {
+            color: #00D9FF;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-shadow: 0 0 10px rgba(0, 217, 255, 0.4);
+        }
+
+        .nav-menu {
+            display: flex;
+            gap: 5px;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .nav-item {
+            padding: 10px 20px;
+            background: transparent;
+            color: #A0A0A0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .nav-item:hover {
+            color: #00D9FF;
+            background: rgba(0, 217, 255, 0.1);
+        }
+
+        .nav-item.active {
+            color: #00D9FF;
+            background: rgba(0, 217, 255, 0.15);
+            box-shadow: 0 0 15px rgba(0, 217, 255, 0.2);
+        }
+
+        .navbar-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .user-info {
+            color: #E0E0E0;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        .btn-logout {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #FF006E 0%, #FF4D4D 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            box-shadow: 0 0 15px rgba(255, 0, 110, 0.3);
+        }
+
+        .btn-logout:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 25px rgba(255, 0, 110, 0.5);
+        }
+
+        /* Page Container */
+        .page-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        .page {
+            display: none;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Cards */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: #1A1F3A;
+            border: 2px solid #2A2F4A;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+            transition: all 0.3s;
+        }
+
+        .card:hover {
+            border-color: #00D9FF;
+            transform: translateY(-5px);
+            box-shadow: 0 12px 35px rgba(0, 217, 255, 0.1);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #2A2F4A;
+        }
+
+        .card-title {
+            color: #00D9FF;
+            font-size: 20px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-shadow: 0 0 10px rgba(0, 217, 255, 0.3);
+        }
+
+        .card-subtitle {
+            color: #A0A0A0;
+            font-size: 13px;
+            margin-top: 5px;
+        }
+
+        /* Quick Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #1A1F3A 0%, #151C35 100%);
+            border: 2px solid #00D9FF;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 217, 255, 0.2);
+        }
+
+        .stat-icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #00FF88;
+            margin-bottom: 5px;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.4);
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: #A0A0A0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Forms */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #E0E0E0;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #2A2F4A;
+            background: #0F1428;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #E0E0E0;
+            font-family: inherit;
+            transition: all 0.3s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #00D9FF;
+            box-shadow: 0 0 15px rgba(0, 217, 255, 0.2);
+            background: #151C35;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00D9FF 0%, #00FF88 100%);
+            color: #0A0E27;
+            box-shadow: 0 0 20px rgba(0, 217, 255, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 30px rgba(0, 217, 255, 0.5);
+        }
+
+        .btn-secondary {
+            background: #2A2F4A;
+            color: #E0E0E0;
+        }
+
+        .btn-secondary:hover {
+            background: #353B5A;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #FF006E 0%, #FF4D4D 100%);
+            color: white;
+        }
+
+        .btn-full {
+            width: 100%;
+        }
+
+        /* Alert Banner */
+        .alert-banner {
+            background: rgba(255, 77, 77, 0.1);
+            border: 2px solid #FF4D4D;
+            border-left: 5px solid #FF4D4D;
+            color: #FF4D4D;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            box-shadow: 0 0 20px rgba(255, 77, 77, 0.2);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        .alert-banner h3 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .alert-banner ul {
+            margin-left: 20px;
+            margin-top: 10px;
+        }
+
+        .alert-banner li {
+            margin: 5px 0;
+        }
+
+        /* Wellness Tips */
+        .tip-card {
+            background: linear-gradient(135deg, #1A1F3A 0%, #151C35 100%);
+            border-left: 4px solid #00FF88;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            transition: all 0.3s;
+        }
+
+        .tip-card:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 20px rgba(0, 255, 136, 0.2);
+        }
+
+        .tip-icon {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .tip-title {
+            color: #00FF88;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+
+        .tip-content {
+            color: #E0E0E0;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        /* Medicine List */
+        .med-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .med-item {
+            background: #0F1428;
+            padding: 18px;
+            border-radius: 10px;
+            border-left: 4px solid #00D9FF;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+        }
+
+        .med-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 15px rgba(0, 217, 255, 0.2);
+        }
+
+        .med-info {
+            flex: 1;
+        }
+
+        .med-name {
+            font-weight: 600;
+            color: #00D9FF;
+            margin-bottom: 5px;
+            font-size: 16px;
+        }
+
+        .med-details {
+            font-size: 13px;
+            color: #A0A0A0;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .med-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        /* Status Badges */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-success {
+            background: rgba(0, 255, 136, 0.15);
+            color: #00FF88;
+            border: 1px solid #00FF88;
+        }
+
+        .badge-warning {
+            background: rgba(255, 200, 0, 0.15);
+            color: #FFC800;
+            border: 1px solid #FFC800;
+        }
+
+        .badge-danger {
+            background: rgba(255, 77, 77, 0.15);
+            color: #FF4D4D;
+            border: 1px solid #FF4D4D;
+        }
+
+        .badge-info {
+            background: rgba(0, 217, 255, 0.15);
+            color: #00D9FF;
+            border: 1px solid #00D9FF;
+        }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            height: 350px;
+            margin-top: 20px;
+            padding: 20px;
+            background: #0F1428;
+            border-radius: 10px;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #2A2F4A;
+            border-top: 3px solid #00D9FF;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Messages */
+        .message {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+            font-size: 14px;
+            border-left: 4px solid;
+        }
+
+        .message.success {
+            background: rgba(0, 255, 136, 0.1);
+            color: #00FF88;
+            border-left-color: #00FF88;
+        }
+
+        .message.error {
+            background: rgba(255, 77, 77, 0.1);
+            color: #FF4D4D;
+            border-left-color: #FF4D4D;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #A0A0A0;
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-state-title {
+            font-size: 20px;
+            margin-bottom: 10px;
+            color: #E0E0E0;
+        }
+
+        .empty-state-text {
+            font-size: 14px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .navbar {
+                flex-direction: column;
+                gap: 15px;
+                padding: 15px;
+            }
+
+            .nav-menu {
+                width: 100%;
+                overflow-x: auto;
+                justify-content: flex-start;
+            }
+
+            .navbar-right {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Page-specific styles */
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .two-column {
+            grid-column: span 2;
+        }
+
+        /* Health Score Circle */
+        .health-score-circle {
+            width: 200px;
+            height: 200px;
+            margin: 20px auto;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .score-value {
+            font-size: 48px;
+            font-weight: bold;
+            color: #00FF88;
+            text-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+        }
+
+        .score-label {
+            position: absolute;
+            bottom: 40px;
+            font-size: 14px;
+            color: #A0A0A0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <span>💓</span>
+            <span>Vital Sense</span>
+        </div>
+        <div class="nav-menu">
+            <button class="nav-item active" onclick="navigateTo('dashboard')">
+                <span>📊</span> Dashboard
+            </button>
+            <button class="nav-item" onclick="navigateTo('wellness')">
+                <span>✨</span> Wellness Hub
+            </button>
+            <button class="nav-item" onclick="navigateTo('medicines')">
+                <span>💊</span> Medicines
+            </button>
+            <button class="nav-item" onclick="navigateTo('analytics')">
+                <span>📈</span> Analytics
+            </button>
+            <button class="nav-item" onclick="navigateTo('profile')">
+                <span>⚙️</span> Profile
+            </button>
+        </div>
+        <div class="navbar-right">
+            <div class="user-info">
+                <span id="username">Loading...</span>
+            </div>
+            <!-- Download PDF button -->
+            <button class="btn btn-secondary" onclick="downloadReport()">📄 Download PDF</button>
+            <button class="btn-logout" onclick="logout()">Logout</button>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="page-container">
+        <!-- Alert Banner (Global) -->
+        <div id="globalAlertBanner" style="display: none;"></div>
+
+        <!-- DASHBOARD PAGE -->
+        <div id="dashboard" class="page active">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">❤️</div>
+                    <div class="stat-value" id="dashHeartRate">--</div>
+                    <div class="stat-label">Heart Rate (BPM)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🫁</div>
+                    <div class="stat-value" id="dashSpO2">--</div>
+                    <div class="stat-label">SpO2 (%)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">😌</div>
+                    <div class="stat-value" id="dashStress">--</div>
+                    <div class="stat-label">Stress Level</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">⭐</div>
+                    <div class="stat-value" id="dashHealthScore">--</div>
+                    <div class="stat-label">Health Score</div>
+                </div>
+            </div>
+
+            <div class="grid">
+                <!-- Log Vitals -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">📊 Log Your Vitals</h2>
+                            <p class="card-subtitle">Track your health metrics</p>
+                        </div>
+                    </div>
+                    <div class="message" id="vitalsMessage"></div>
+                    <form id="vitalsForm" onsubmit="submitVitals(event)">
+                        <div class="form-group">
+                            <label for="heartRate">Heart Rate (bpm)</label>
+                            <input type="number" id="heartRate" min="40" max="200" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="spo2">SpO2 (%)</label>
+                            <input type="number" id="spo2" min="80" max="100" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="stressLevel">Stress Level (0-10)</label>
+                            <input type="number" id="stressLevel" min="0" max="10" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <span>✅</span> Log Vitals
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Quick Tips -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">💡 Today's Tips</h2>
+                            <p class="card-subtitle">Personalized for you</p>
+                        </div>
+                    </div>
+                    <div id="quickTips">
+                        <div class="tip-card">
+                            <div class="tip-icon">💧</div>
+                            <div class="tip-title">Stay Hydrated</div>
+                            <div class="tip-content">Drink at least 8 glasses of water today</div>
+                        </div>
+                        <div class="tip-card">
+                            <div class="tip-icon">🚶</div>
+                            <div class="tip-title">Take a Walk</div>
+                            <div class="tip-content">30 minutes of walking improves heart health</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Upcoming Medicines -->
+                <div class="card full-width">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">💊 Upcoming Medicines</h2>
+                            <p class="card-subtitle">Don't miss your doses</p>
+                        </div>
+                        <button class="btn btn-primary" onclick="navigateTo('medicines')">
+                            <span>➕</span> Add Medicine
+                        </button>
+                    </div>
+                    <div class="med-list" id="dashboardMedicines">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">💊</div>
+                            <div class="empty-state-title">No medicines scheduled</div>
+                            <div class="empty-state-text">Add your medicines to get reminders</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- WELLNESS HUB PAGE -->
+        <div id="wellness" class="page">
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">✨ AI-Powered Wellness Recommendations</h2>
+                        <p class="card-subtitle">Based on your current health metrics</p>
+                    </div>
+                </div>
+                <div id="wellnessContent"></div>
+            </div>
+
+            <div class="grid" style="margin-top: 30px;">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">🥗 Diet Recommendations</h2>
+                    </div>
+                    <div id="dietRecommendations"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">🏃 Exercise Suggestions</h2>
+                    </div>
+                    <div id="exerciseRecommendations"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">😴 Lifestyle Tips</h2>
+                    </div>
+                    <div id="lifestyleRecommendations"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MEDICINES PAGE -->
+        <div id="medicines" class="page">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">💊 Add Medicine Reminder</h2>
+                    </div>
+                    <div class="message" id="medMessage"></div>
+                    <form id="medicineForm" onsubmit="addMedicine(event)">
+                        <div class="form-group">
+                            <label for="medName">Medicine Name</label>
+                            <input type="text" id="medName" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="medTime">Time</label>
+                            <input type="time" id="medTime" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="medDosage">Dosage</label>
+                            <input type="text" id="medDosage" placeholder="e.g., 1 tablet, 5ml" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="medFrequency">Frequency</label>
+                            <select id="medFrequency" required>
+                                <option value="daily">Daily</option>
+                                <option value="twice">Twice a day</option>
+                                <option value="thrice">Three times a day</option>
+                                <option value="weekly">Weekly</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="medNotes">Notes (Optional)</label>
+                            <textarea id="medNotes" rows="3" placeholder="e.g., Take with food"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <span>➕</span> Add Reminder
+                        </button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">📋 Your Medicines</h2>
+                            <p class="card-subtitle">Active reminders</p>
+                        </div>
+                    </div>
+                    <div class="med-list" id="medicinesList"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ANALYTICS PAGE -->
+        <div id="analytics" class="page">
+            <div class="card full-width">
+                <div class="card-header">
+                    <h2 class="card-title">📈 Health Trends & Analytics</h2>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Average Heart Rate</div>
+                        <div class="stat-value" id="avgHR">--</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Average SpO2</div>
+                        <div class="stat-value" id="avgSpO2">--</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Average Stress</div>
+                        <div class="stat-value" id="avgStress">--</div>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="vitalsChart"></canvas>
+                </div>
+            </div>
+
+            <div class="grid" style="margin-top: 30px;">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">📊 Weekly Summary</h2>
+                    </div>
+                    <div id="weeklySummary"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">🎯 Health Goals</h2>
+                    </div>
+                    <div id="healthGoals"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PROFILE PAGE -->
+        <div id="profile" class="page">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">👤 Profile Information</h2>
+                    </div>
+                    <div class="message" id="profileMessage"></div>
+                    <form id="profileForm" onsubmit="updateProfile(event)">
+                        <div class="form-group">
+                            <label for="profileUsername">Username</label>
+                            <input type="text" id="profileUsername" readonly style="opacity: 0.7; cursor: not-allowed;" placeholder="Username">
+                        </div>
+                        <div class="form-group">
+                            <label for="profileName">Full Name</label>
+                            <input type="text" id="profileName" required placeholder="Full Name">
+                        </div>
+                        <div class="form-group">
+                            <label for="profileEmail">Email</label>
+                            <input type="email" id="profileEmail" required placeholder="email@example.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="profilePhone">Phone Number</label>
+                            <input type="tel" id="profilePhone" placeholder="+1234567890">
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <span>💾</span> Save Changes
+                        </button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">🚨 Emergency Contacts</h2>
+                    </div>
+                    <div class="message" id="emergencyMessage"></div>
+                    <form id="emergencyForm" onsubmit="addEmergencyContact(event)">
+                        <div class="form-group">
+                            <label for="emergencyName">Contact Name</label>
+                            <input type="text" id="emergencyName" required placeholder="e.g., Dr. Smith / Family Member">
+                        </div>
+                        <div class="form-group">
+                            <label for="emergencyPhone">Phone Number</label>
+                            <input type="tel" id="emergencyPhone" required placeholder="+1234567890">
+                        </div>
+                        <div class="form-group">
+                            <label for="emergencyEmail">Email Address (Optional)</label>
+                            <input type="email" id="emergencyEmail" placeholder="e.g., doctor@clinic.com or family@gmail.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="emergencyRelation">Relationship</label>
+                            <input type="text" id="emergencyRelation" placeholder="e.g., Family Doctor, Family, Relative">
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <span>➕</span> Add Contact
+                        </button>
+                    </form>
+                    <div id="emergencyContactsList" style="margin-top: 20px;"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">⚙️ Notification Settings</h2>
+                    </div>
+                    <form id="notificationForm">
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="emailNotifications" checked>
+                                Email Notifications
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="smsNotifications" checked>
+                                SMS Alerts
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="emergencyAlerts" checked>
+                                Emergency Alerts
+                            </label>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-full" onclick="saveNotificationSettings()">
+                            <span>💾</span> Save Settings
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global State
+        let currentPage = 'dashboard';
+        let chart = null;
+        let userVitals = [];
+        let userMedicines = [];
+        let emergencyContacts = [];
+
+        // Navigation
+        function navigateTo(page) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            document.getElementById(page).classList.add('active');
+            event.target.closest('.nav-item').classList.add('active');
+            
+            currentPage = page;
+            
+            // Load page-specific data
+            if (page === 'wellness') loadWellnessRecommendations();
+            if (page === 'analytics') loadAnalytics();
+        }
+
+        // Initialize
+        async function init() {
+            await loadUserInfo();
+            await loadUserProfile();
+            await loadVitals();
+            await loadMedicines();
+            await loadEmergencyContacts();
+            updateDashboard();
+        }
+
+        // Load User Info
+        async function loadUserInfo() {
+            try {
+                const response = await fetch('/api/auth/status', { credentials: 'include' });
+                const data = await response.json();
+                if (data.authenticated) {
+                    document.getElementById('username').textContent = data.user.username;
+                } else {
+                    window.location.href = '/auth.html';
+                }
+            } catch (error) {
+                console.error('Error loading user info:', error);
+            }
+        }
+
+        // Submit Vitals
+        async function submitVitals(event) {
+            event.preventDefault();
+            const heartRate = document.getElementById('heartRate').value;
+            const spo2 = document.getElementById('spo2').value;
+            const stressLevel = document.getElementById('stressLevel').value;
+
+            try {
+                const response = await fetch('/api/vitals', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ heartRate, spo2, stressLevel })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    showMessage('vitalsMessage', '✅ Vitals logged successfully!', 'success');
+                    document.getElementById('vitalsForm').reset();
+                    await loadVitals();
+                    updateDashboard();
+                    checkForAlerts(heartRate, spo2, stressLevel);
+                } else {
+                    showMessage('vitalsMessage', '❌ ' + data.message, 'error');
+                }
+            } catch (error) {
+                showMessage('vitalsMessage', '❌ Connection error', 'error');
+            }
+        }
+
+        // Load Vitals
+        async function loadVitals() {
+            try {
+                const response = await fetch('/api/vitals', { credentials: 'include' });
+                userVitals = await response.json();
+            } catch (error) {
+                console.error('Error loading vitals:', error);
+            }
+        }
+
+        // Update Dashboard
+        function updateDashboard() {
+            if (userVitals.length === 0) return;
+
+            const latest = userVitals[userVitals.length - 1];
+            document.getElementById('dashHeartRate').textContent = latest.heartRate;
+            document.getElementById('dashSpO2').textContent = latest.spo2;
+            document.getElementById('dashStress').textContent = latest.stressLevel;
+            document.getElementById('dashHealthScore').textContent = 100 - latest.stressScore;
+
+            // Update quick tips based on vitals
+            updateQuickTips(latest);
+        }
+
+        // Update Quick Tips
+        function updateQuickTips(vitals) {
+            const tips = [];
+            
+            if (vitals.heartRate > 100) {
+                tips.push({
+                    icon: '🫀',
+                    title: 'Heart Rate Elevated',
+                    content: 'Try deep breathing exercises for 5 minutes'
+                });
+            }
+            
+            if (vitals.spo2 < 95) {
+                tips.push({
+                    icon: '🫁',
+                    title: 'Low Oxygen Level',
+                    content: 'Take slow, deep breaths and consult a doctor'
+                });
+            }
+            
+            if (vitals.stressLevel > 7) {
+                tips.push({
+                    icon: '😌',
+                    title: 'High Stress Detected',
+                    content: 'Practice meditation or take a short walk'
+                });
+            }
+
+            if (tips.length === 0) {
+                tips.push({
+                    icon: '✨',
+                    title: 'Great Job!',
+                    content: 'Your vitals look good. Keep it up!'
+                });
+            }
+
+            const tipsHtml = tips.map(tip => `
+                <div class="tip-card">
+                    <div class="tip-icon">${tip.icon}</div>
+                    <div class="tip-title">${tip.title}</div>
+                    <div class="tip-content">${tip.content}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('quickTips').innerHTML = tipsHtml;
+        }
+
+        // Check for Alerts (email sent automatically via backend; screen banner hidden)
+        function checkForAlerts(hr, spo2, stress) {
+            const banner = document.getElementById('globalAlertBanner');
+            if (banner) {
+                banner.style.display = 'none';
+                banner.innerHTML = '';
+            }
+        }
+
+        // Medicine Functions
+        async function addMedicine(event) {
+            event.preventDefault();
+            const name = document.getElementById('medName').value;
+            const time = document.getElementById('medTime').value;
+            const dosage = document.getElementById('medDosage').value;
+            const frequency = document.getElementById('medFrequency').value;
+            const notes = document.getElementById('medNotes').value;
+
+            try {
+                const response = await fetch('/api/medications', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, time, dosage, frequency, notes })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    showMessage('medMessage', '✅ Medicine reminder added!', 'success');
+                    document.getElementById('medicineForm').reset();
+                    await loadMedicines();
+                    updateDashboard();
+                }
+            } catch (error) {
+                showMessage('medMessage', '❌ Connection error', 'error');
+            }
+        }
+
+        async function loadMedicines() {
+            try {
+                const response = await fetch('/api/medications', { credentials: 'include' });
+                userMedicines = await response.json();
+                displayMedicines();
+            } catch (error) {
+                console.error('Error loading medicines:', error);
+            }
+        }
+
+        function displayMedicines() {
+            const list = document.getElementById('medicinesList');
+            const dashList = document.getElementById('dashboardMedicines');
+            
+            if (userMedicines.length === 0) {
+                const empty = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">💊</div>
+                        <div class="empty-state-title">No medicines added</div>
+                        <div class="empty-state-text">Add your first medicine reminder</div>
+                    </div>
+                `;
+                list.innerHTML = empty;
+                dashList.innerHTML = empty;
+                return;
+            }
+
+            const html = userMedicines.map(med => {
+                const lastTakenLabel = med.lastTaken ? `<div style="color:#A0A0A0; font-size:13px;">Last taken: ${new Date(med.lastTaken).toLocaleString()}</div>` : '';
+                return `
+                    <div class="med-item">
+                        <div class="med-info">
+                            <div class="med-name">${med.name}</div>
+                            <div class="med-details">
+                                <span>⏰ ${med.time}</span>
+                                <span>💊 ${med.dosage}</span>
+                                <span class="badge badge-info">${med.frequency || 'Daily'}</span>
+                            </div>
+                            ${lastTakenLabel}
+                        </div>
+                        <div class="med-actions">
+                            <button class="btn btn-primary" onclick="markTaken(${med.id})">Mark as taken</button>
+                            <button class="btn btn-danger" onclick="deleteMedicine(${med.id})">Delete</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            list.innerHTML = html;
+            dashList.innerHTML = html;
+        }
+
+        async function markTaken(id) {
+            try {
+                const resp = await fetch(`/api/medications/${id}/taken`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    showMessage('medMessage', '✅ Marked as taken', 'success');
+                    await loadMedicines();
+                } else {
+                    showMessage('medMessage', '❌ ' + (data.message || 'Failed'), 'error');
+                }
+            } catch (err) {
+                showMessage('medMessage', '❌ Connection error', 'error');
+            }
+        }
+
+        async function deleteMedicine(id) {
+            try {
+                await fetch(`/api/medications/${id}`, { method: 'DELETE', credentials: 'include' });
+                await loadMedicines();
+            } catch (error) {
+                console.error('Error deleting medicine:', error);
+            }
+        }
+
+        // Wellness Recommendations
+        function loadWellnessRecommendations() {
+            if (userVitals.length === 0) {
+                document.getElementById('wellnessContent').innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">✨</div>
+                        <div class="empty-state-title">No Data Available</div>
+                        <div class="empty-state-text">Log your vitals to get personalized recommendations</div>
+                    </div>
+                `;
+                return;
+            }
+
+            const latest = userVitals[userVitals.length - 1];
+            
+            // Insert Wellness Chat widget into the Wellness Hub
+            const chatHTML = `
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">✨ Wellness Chat</h3>
+                        <p class="card-subtitle">Ask the AI about sleep, stress, exercise, and diet</p>
+                    </div>
+                    <div style="padding:12px;background:#0B1220;border-radius:6px">
+                        <div id="chatHistory" style="max-height:300px; overflow:auto; padding:8px; background:#071023; border-radius:6px; margin-bottom:8px; color:#E0E0E0">Start a conversation about wellness...</div>
+                        <div style="display:flex; gap:8px; margin-bottom:8px; align-items:center">
+                            <select id="targetLang" style="background:#0F1724;color:#E0E0E0;padding:8px;border-radius:6px;border:1px solid #25324A">
+                                <option value="">Auto (respond in user language)</option>
+                                <option value="en">English</option>
+                                <option value="es">Spanish</option>
+                                <option value="fr">French</option>
+                                <option value="hi">Hindi</option>
+                                <option value="zh">Chinese (Simplified)</option>
+                            </select>
+                            <button id="clearChat" class="btn" style="background:#2A2F4A;color:#fff;padding:8px;border-radius:6px;border:none">Clear</button>
+                        </div>
+                        <textarea id="chatInput" rows="3" style="width:100%; padding:10px; border-radius:6px; background:#071023; color:#E0E0E0; border:1px solid #25324A" placeholder="Ask about sleep, stress, exercise, meds, or healthy habits..."></textarea>
+                        <div style="display:flex; justify-content:flex-end; margin-top:8px">
+                            <button id="sendChat" class="btn btn-primary" style="background:#00D9FF;color:#0F1428;padding:10px 14px;border-radius:8px;border:none;font-weight:600">Send</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('wellnessContent').innerHTML = chatHTML;
+            if (typeof initWellnessChat === 'function') initWellnessChat();
+
+            // Diet recommendations
+            const diet = generateDietRecommendations(latest);
+            document.getElementById('dietRecommendations').innerHTML = diet.map(tip => `
+                <div class="tip-card">
+                    <div class="tip-icon">${tip.icon}</div>
+                    <div class="tip-title">${tip.title}</div>
+                    <div class="tip-content">${tip.content}</div>
+                </div>
+            `).join('');
+
+            // Exercise recommendations
+            const exercise = generateExerciseRecommendations(latest);
+            document.getElementById('exerciseRecommendations').innerHTML = exercise.map(tip => `
+                <div class="tip-card">
+                    <div class="tip-icon">${tip.icon}</div>
+                    <div class="tip-title">${tip.title}</div>
+                    <div class="tip-content">${tip.content}</div>
+                </div>
+            `).join('');
+
+            // Lifestyle recommendations
+            const lifestyle = generateLifestyleRecommendations(latest);
+            document.getElementById('lifestyleRecommendations').innerHTML = lifestyle.map(tip => `
+                <div class="tip-card">
+                    <div class="tip-icon">${tip.icon}</div>
+                    <div class="tip-title">${tip.title}</div>
+                    <div class="tip-content">${tip.content}</div>
+                </div>
+            `).join('');
+        }
+
+        function generateDietRecommendations(vitals) {
+            const tips = [];
+            
+            if (vitals.heartRate > 100) {
+                tips.push({
+                    icon: '🥗',
+                    title: 'Heart-Healthy Foods',
+                    content: 'Include more omega-3 rich foods like salmon, walnuts, and flaxseeds'
+                });
+            }
+            
+            if (vitals.stressLevel > 6) {
+                tips.push({
+                    icon: '🍵',
+                    title: 'Stress-Reducing Foods',
+                    content: 'Try green tea, dark chocolate, and foods rich in magnesium'
+                });
+            }
+            
+            tips.push({
+                icon: '💧',
+                title: 'Stay Hydrated',
+                content: 'Drink 8-10 glasses of water daily for optimal health'
+            });
+
+            return tips;
+        }
+
+        function generateExerciseRecommendations(vitals) {
+            const tips = [];
+            
+            if (vitals.stressLevel > 6) {
+                tips.push({
+                    icon: '🧘',
+                    title: 'Yoga & Meditation',
+                    content: '15-20 minutes of yoga can significantly reduce stress levels'
+                });
+            }
+            
+            tips.push({
+                icon: '🚶',
+                title: 'Daily Walking',
+                content: '30 minutes of brisk walking improves cardiovascular health'
+            });
+            
+            if (vitals.heartRate < 80) {
+                tips.push({
+                    icon: '🏃',
+                    title: 'Cardio Exercise',
+                    content: 'Your heart rate suggests you can handle moderate cardio exercises'
+                });
+            }
+
+            return tips;
+        }
+
+        function generateLifestyleRecommendations(vitals) {
+            const tips = [];
+            
+            if (vitals.stressLevel > 7) {
+                tips.push({
+                    icon: '😴',
+                    title: 'Better Sleep',
+                    content: 'Aim for 7-8 hours of quality sleep to reduce stress'
+                });
+            }
+            
+            tips.push({
+                icon: '📱',
+                title: 'Digital Detox',
+                content: 'Limit screen time before bed for better sleep quality'
+            });
+            
+            tips.push({
+                icon: '🌳',
+                title: 'Nature Time',
+                content: 'Spend 20 minutes outdoors daily to boost mental health'
+            });
+
+            return tips;
+        }
+
+        // Analytics
+        function loadAnalytics() {
+            if (userVitals.length === 0) return;
+
+            // Calculate averages
+            const avgHR = Math.round(userVitals.reduce((sum, v) => sum + v.heartRate, 0) / userVitals.length);
+            const avgSpO2 = Math.round(userVitals.reduce((sum, v) => sum + v.spo2, 0) / userVitals.length);
+            const avgStress = Math.round(userVitals.reduce((sum, v) => sum + v.stressLevel, 0) / userVitals.length);
+
+            document.getElementById('avgHR').textContent = avgHR;
+            document.getElementById('avgSpO2').textContent = avgSpO2;
+            document.getElementById('avgStress').textContent = avgStress;
+
+            // Create chart
+            updateChart();
+
+            // Fetch and display weekly summary, goals and reminders
+            loadWeeklyData();
+        }
+
+        async function loadWeeklyData() {
+            try {
+                // Weekly analytics (summary + goals)
+                const resp = await fetch('/api/analytics/weekly', { credentials: 'include' });
+                const data = await resp.json();
+
+                const weeklyEl = document.getElementById('weeklySummary');
+                if (data && data.totalReadings && data.totalReadings > 0) {
+                    weeklyEl.innerHTML = `
+                        <p>• Total readings this week: ${data.totalReadings}</p>
+                        <p>• Avg Heart Rate: ${data.averages.heartRate} bpm</p>
+                        <p>• Avg SpO2: ${data.averages.spo2}%</p>
+                        <p>• Avg Stress: ${data.averages.stress}</p>
+                        <p>• Trend: ${data.averages.trend}</p>
+                        <hr>
+                        <h4 style="color:#00D9FF; margin-top:8px;">Upcoming Weekly Reminders</h4>
+                        <div id="weeklyRemindersList"></div>
+                    `;
+                } else {
+                    weeklyEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📅</div><div class="empty-state-title">No Data This Week</div><div class="empty-state-text">Log vitals to generate weekly analytics</div></div>';
+                }
+
+                // Render goals
+                const goalsEl = document.getElementById('healthGoals');
+                if (data && data.goals && data.goals.length > 0) {
+                    goalsEl.innerHTML = data.goals.map(g => `<div class="tip-card"><div class="tip-title">${g}</div></div>`).join('');
+                } else {
+                    goalsEl.innerHTML = '<p style="color:#999;">No specific goals. Keep up the good work!</p>';
+                }
+
+                // Reminders for next 7 days
+                const remResp = await fetch('/api/reminders/weekly', { credentials: 'include' });
+                const remData = await remResp.json();
+                const remListEl = document.getElementById('weeklyRemindersList');
+                if (remData && remData.upcoming && remData.upcoming.length > 0) {
+                    const grouped = {};
+                    remData.upcoming.forEach(r => {
+                        grouped[r.date] = grouped[r.date] || [];
+                        grouped[r.date].push(r);
+                    });
+                    const html = Object.keys(grouped).map(date => {
+                        const items = grouped[date].map(i => `<li>${i.time} — ${i.name} (${i.dosage})</li>`).join('');
+                        return `<div style="margin-bottom:10px;"><strong>${date}</strong><ul style="margin-left:18px;">${items}</ul></div>`;
+                    }).join('');
+                    remListEl.innerHTML = html;
+                } else {
+                    remListEl.innerHTML = '<p style="color:#999;">No reminders scheduled for the next 7 days</p>';
+                }
+            } catch (err) {
+                console.error('Error loading weekly data:', err);
+            }
+        }
+
+        function updateChart() {
+            const ctx = document.getElementById('vitalsChart').getContext('2d');
+            
+            if (chart) chart.destroy();
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: userVitals.map((_, i) => `Reading ${i + 1}`),
+                    datasets: [
+                        {
+                            label: 'Heart Rate (bpm)',
+                            data: userVitals.map(v => v.heartRate),
+                            borderColor: '#FF4D4D',
+                            backgroundColor: 'rgba(255, 77, 77, 0.1)',
+                            tension: 0.4,
+                            borderWidth: 2
+                        },
+                        {
+                            label: 'SpO2 (%)',
+                            data: userVitals.map(v => v.spo2),
+                            borderColor: '#00D9FF',
+                            backgroundColor: 'rgba(0, 217, 255, 0.1)',
+                            tension: 0.4,
+                            borderWidth: 2
+                        },
+                        {
+                            label: 'Stress Level',
+                            data: userVitals.map(v => v.stressLevel),
+                            borderColor: '#00FF88',
+                            backgroundColor: 'rgba(0, 255, 136, 0.1)',
+                            tension: 0.4,
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            position: 'top',
+                            labels: { color: '#E0E0E0', font: { size: 12 } }
+                        }
+                    },
+                    scales: {
+                        y: { 
+                            beginAtZero: true,
+                            grid: { color: '#2A2F4A' },
+                            ticks: { color: '#A0A0A0' }
+                        },
+                        x: {
+                            grid: { color: '#2A2F4A' },
+                            ticks: { color: '#A0A0A0' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Profile Functions
+        async function loadUserProfile() {
+            try {
+                const resp = await fetch('/api/profile', { credentials: 'include' });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data.success && data.profile) {
+                        const p = data.profile;
+                        if (document.getElementById('profileUsername')) document.getElementById('profileUsername').value = p.username || '';
+                        if (document.getElementById('profileName')) document.getElementById('profileName').value = p.fullName || p.username || '';
+                        if (document.getElementById('profileEmail')) document.getElementById('profileEmail').value = p.email || '';
+                        if (document.getElementById('profilePhone')) document.getElementById('profilePhone').value = p.phone || '';
+                    }
+                }
+            } catch (err) {
+                console.error('Error loading user profile:', err);
+            }
+        }
+
+        async function updateProfile(event) {
+            event.preventDefault();
+            const fullName = document.getElementById('profileName').value;
+            const email = document.getElementById('profileEmail').value;
+            const phone = document.getElementById('profilePhone').value;
+
+            try {
+                const resp = await fetch('/api/profile', {
+                    method: 'PUT',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fullName, email, phone })
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    showMessage('profileMessage', '✅ Profile updated successfully!', 'success');
+                    await loadUserInfo();
+                } else {
+                    showMessage('profileMessage', '❌ Failed to update profile', 'error');
+                }
+            } catch (err) {
+                showMessage('profileMessage', '❌ Connection error', 'error');
+            }
+        }
+
+        async function addEmergencyContact(event) {
+            event.preventDefault();
+            const name = document.getElementById('emergencyName').value;
+            const phone = document.getElementById('emergencyPhone').value;
+            const emailEl = document.getElementById('emergencyEmail');
+            const email = emailEl ? emailEl.value : '';
+            const relation = document.getElementById('emergencyRelation').value;
+
+            try {
+                const resp = await fetch('/api/emergency-contacts', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, phone, email, relation })
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    document.getElementById('emergencyForm').reset();
+                    await loadEmergencyContacts();
+                    showMessage('emergencyMessage', '✅ Emergency contact added successfully!', 'success');
+                } else {
+                    showMessage('emergencyMessage', '❌ Failed to add contact', 'error');
+                }
+            } catch (err) {
+                showMessage('emergencyMessage', '❌ Connection error', 'error');
+            }
+        }
+
+        async function loadEmergencyContacts() {
+            try {
+                const resp = await fetch('/api/emergency-contacts', { credentials: 'include' });
+                if (resp.ok) {
+                    emergencyContacts = await resp.json();
+                    displayEmergencyContacts();
+                }
+            } catch (err) {
+                console.error('Failed to load emergency contacts:', err);
+            }
+        }
+
+        function displayEmergencyContacts() {
+            const list = document.getElementById('emergencyContactsList');
+            if (!list) return;
+            
+            if (!emergencyContacts || emergencyContacts.length === 0) {
+                list.innerHTML = '<p style="color: #999; padding: 10px 0;">No emergency contacts added</p>';
+                return;
+            }
+
+            list.innerHTML = emergencyContacts.map(contact => `
+                <div class="med-item" style="margin-top: 10px;">
+                    <div class="med-info">
+                        <div class="med-name">${contact.name} (${contact.relation || 'Contact'})</div>
+                        <div class="med-details">
+                            <span>📞 ${contact.phone}</span>
+                            ${contact.email ? `<span>✉️ ${contact.email}</span>` : ''}
+                        </div>
+                    </div>
+                    <button class="btn btn-danger" onclick="removeEmergencyContact(${contact.id})">Remove</button>
+                </div>
+            `).join('');
+        }
+
+        async function removeEmergencyContact(id) {
+            try {
+                await fetch(`/api/emergency-contacts/${id}`, { method: 'DELETE', credentials: 'include' });
+                await loadEmergencyContacts();
+            } catch (err) {
+                console.error('Error removing contact:', err);
+            }
+        }
+
+        function saveNotificationSettings() {
+            alert('✅ Notification settings saved successfully!');
+        }
+
+        // Download PDF report (calls backend /api/export/pdf)
+        async function downloadReport() {
+            try {
+                const resp = await fetch('/api/export/pdf', { credentials: 'include' });
+                if (!resp.ok) {
+                    console.error('Failed to generate PDF:', resp.statusText);
+                    alert('Failed to generate PDF. Check server logs.');
+                    return;
+                }
+                const blob = await resp.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'vitals_report.pdf';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch (err) {
+                console.error('Download error:', err);
+                alert('Download failed. See console for details.');
+            }
+        }
+
+        // Utility Functions
+        function showMessage(elementId, message, type) {
+            const msgEl = document.getElementById(elementId);
+            msgEl.textContent = message; 
+            msgEl.className = `message ${type} show`;
+            setTimeout(() => msgEl.classList.remove('show'), 4000);
+        }
+
+        async function logout() {
+            try {
+                await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+                window.location.href = '/auth.html';
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        }
+
+        // Initialize on load
+        window.addEventListener('load', () => {
+            init();
+            setInterval(() => {
+                if (currentPage === 'dashboard') updateDashboard();
+            }, 30000);
+        });
+    </script>
+    <script src="/static/wellness_chat.js"></script>
+</body>
+</html>

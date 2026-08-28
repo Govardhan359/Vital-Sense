@@ -1,0 +1,1518 @@
+# ============================================
+# VITAL SENSE - COMPLETE FLASK BACKEND
+# File: app.py
+# ============================================
+
+from flask import Flask, request, jsonify, session, send_file, render_template
+from flask_cors import CORS
+from flask_sqlalchemy import SQLAlchemy
+from werkzeug.security import generate_password_hash, check_password_hash
+from datetime import datetime, timedelta
+from functools import wraps
+import os
+import requests
+from openai import OpenAI
+import re
+import io
+from threading import Thread
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from twilio.rest import Client
+from reportlab.lib.pagesizes import letter
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+from reportlab.lib.units import inch
+import schedule
+import time
+
+# ===== removed charting imports =====
+# (matplotlib and RLImage imports removed — PDF will no longer embed trend charts)
+
+# --- REPLACED CONFIG / APP INSTANTIATION ---
+# Use centralized Config (created in config.py)
+from config import Config
+
+# Instantiate Flask with explicit folders from Config
+app = Flask(__name__, static_folder=Config.STATIC_FOLDER, template_folder=Config.TEMPLATES_FOLDER)
+app.config.update({
+	'SECRET_KEY': Config.SECRET_KEY,
+	'SQLALCHEMY_DATABASE_URI': Config.SQLALCHEMY_DATABASE_URI,
+	'SQLALCHEMY_TRACK_MODIFICATIONS': Config.SQLALCHEMY_TRACK_MODIFICATIONS,
+	'SESSION_COOKIE_HTTPONLY': True,
+	'SESSION_COOKIE_SAMESITE': 'Lax',
+	'PERMANENT_SESSION_LIFETIME': Config.PERMANENT_SESSION_LIFETIME
+})
+
+# Initialize extensions with the configured app
+db = SQLAlchemy(app)
+CORS(app, supports_credentials=True, origins=[
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5000',
+    'http://127.0.0.1:5000'
+])
+
+# Use Config values for email/Twilio/Telegram
+EMAIL_CONFIG = Config.EMAIL_CONFIG
+TWILIO_CONFIG = Config.TWILIO_CONFIG
+TELEGRAM_CONFIG = Config.TELEGRAM_CONFIG
+# OpenAI config (read from environment) and client for v1 library
+OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
+if OPENAI_API_KEY:
+    # ensure the environment var is set for any libraries that read it
+    os.environ.setdefault('OPENAI_API_KEY', OPENAI_API_KEY)
+    try:
+        client = OpenAI(api_key=OPENAI_API_KEY)
+    except Exception as e:
+        print(f"❌ OpenAI client initialization error: {e}")
+        client = None
+else:
+    # try to allow the default client to pick up env vars (if present)
+    try:
+        client = OpenAI()
+    except Exception:
+        client = None
+# --- end replaced config ---
+
+# ============ DATABASE MODELS ============
+
+class User(db.Model):
+    __tablename__ = 'users'
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    full_name = db.Column(db.String(120))
+    phone = db.Column(db.String(20))
+    age = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    # Relationships
+    vitals = db.relationship('Vital', backref='user', lazy=True, cascade='all, delete-orphan')
+    medications = db.relationship('Medication', backref='user', lazy=True, cascade='all, delete-orphan')
+    emergency_contacts = db.relationship('EmergencyContact', backref='user', lazy=True, cascade='all, delete-orphan')
+    notification_settings = db.relationship('NotificationSetting', backref='user', uselist=False, cascade='all, delete-orphan')
+
+class Vital(db.Model):
+    __tablename__ = 'vitals'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    heart_rate = db.Column(db.Integer, nullable=False)
+    spo2 = db.Column(db.Integer, nullable=False)
+    stress_level = db.Column(db.Integer, nullable=False)
+    stress_score = db.Column(db.Integer)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+
+class Medication(db.Model):
+    __tablename__ = 'medications'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    dosage = db.Column(db.String(80), nullable=False)
+    time = db.Column(db.String(10), nullable=False)  # HH:MM format
+    frequency = db.Column(db.String(50), default='daily')
+    notes = db.Column(db.Text)
+    status = db.Column(db.String(20), default='active')
+    last_taken = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class EmergencyContact(db.Model):
+    __tablename__ = 'emergency_contacts'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    phone = db.Column(db.String(20), nullable=False)
+    email = db.Column(db.String(120))  # Doctor or family member email
+    relation = db.Column(db.String(50))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class NotificationSetting(db.Model):
+    __tablename__ = 'notification_settings'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    email_enabled = db.Column(db.Boolean, default=True)
+    sms_enabled = db.Column(db.Boolean, default=True)
+    emergency_enabled = db.Column(db.Boolean, default=True)
+
+# ============ AUTHENTICATION DECORATOR ============
+
+def login_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'user_id' not in session:
+            return jsonify({'success': False, 'message': 'Authentication required'}), 401
+        return f(*args, **kwargs)
+    return decorated_function
+
+# ============ EMAIL FUNCTIONS ============
+
+def send_email(to_email, subject, html_content):
+    """Send email using SMTP"""
+    try:
+        msg = MIMEMultipart('alternative')
+        msg['Subject'] = subject
+        msg['From'] = EMAIL_CONFIG['FROM_EMAIL']
+        msg['To'] = to_email
+        
+        html_part = MIMEText(html_content, 'html')
+        msg.attach(html_part)
+        
+        with smtplib.SMTP(EMAIL_CONFIG['SMTP_SERVER'], EMAIL_CONFIG['SMTP_PORT']) as server:
+            server.starttls()
+            server.login(EMAIL_CONFIG['SMTP_USERNAME'], EMAIL_CONFIG['SMTP_PASSWORD'])
+            server.send_message(msg)
+        
+        print(f"✅ Email sent to {to_email}")
+        return True
+    except Exception as e:
+        print(f"❌ Email error: {str(e)}")
+        return False
+
+def send_email_async(to_email, subject, html_content):
+    """Send email asynchronously"""
+    try:
+        thread = Thread(target=send_email, args=(to_email, subject, html_content), daemon=True)
+        thread.start()
+        print(f"✅ Email thread started for {to_email}")
+    except Exception as e:
+        print(f"❌ Error starting email thread: {str(e)}")
+
+# ============ SMS FUNCTIONS ============
+
+def send_sms(to_phone, message):
+    """Send SMS using Twilio"""
+    try:
+        twilio_client = Client(TWILIO_CONFIG['ACCOUNT_SID'], TWILIO_CONFIG['AUTH_TOKEN'])
+        twilio_client.messages.create(
+            body=message,
+            from_=TWILIO_CONFIG['PHONE_NUMBER'],
+            to=to_phone
+        )
+        print(f"✅ SMS sent to {to_phone}")
+        return True
+    except Exception as e:
+        print(f"❌ SMS error: {str(e)}")
+        return False
+
+def send_sms_async(to_phone, message):
+    """Send SMS asynchronously"""
+    try:
+        thread = Thread(target=send_sms, args=(to_phone, message), daemon=True)
+        thread.start()
+        print(f"✅ SMS thread started for {to_phone}")
+    except Exception as e:
+        print(f"❌ Error starting SMS thread: {str(e)}")
+
+# ============ TELEGRAM FUNCTIONS ============
+
+def send_telegram_alert(message):
+    """Send alert message via Telegram Bot API"""
+    try:
+        bot_token = TELEGRAM_CONFIG.get('BOT_TOKEN') or os.getenv('TELEGRAM_BOT_TOKEN', '8799285408:AAHo9D-K8on_v7pjLS0NucQGZz346KNqdYc')
+        if not bot_token:
+            print("⚠️ Telegram bot token missing.")
+            return False
+            
+        chat_ids = set()
+        env_chat_id = TELEGRAM_CONFIG.get('CHAT_ID') or os.getenv('TELEGRAM_CHAT_ID')
+        if env_chat_id and env_chat_id.strip():
+            chat_ids.add(env_chat_id.strip())
+
+        # Discover chat_ids from users who interacted with the bot
+        try:
+            url = f"https://api.telegram.org/bot{bot_token}/getUpdates"
+            res = requests.get(url, timeout=5).json()
+            if res.get('ok') and res.get('result'):
+                for item in res['result']:
+                    if 'message' in item and 'chat' in item['message']:
+                        chat_ids.add(str(item['message']['chat']['id']))
+        except Exception as e:
+            print(f"⚠️ Telegram getUpdates check error: {e}")
+
+        if not chat_ids:
+            print("⚠️ No Telegram chat_id found. Please send a message or /start to @vital_sense_monitor_bot on Telegram!")
+            return False
+
+        success = False
+        for cid in chat_ids:
+            try:
+                send_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+                payload = {
+                    'chat_id': cid,
+                    'text': message,
+                    'parse_mode': 'HTML'
+                }
+                res = requests.post(send_url, json=payload, timeout=5).json()
+                if res.get('ok'):
+                    print(f"✈️ Telegram alert message sent to chat_id: {cid}")
+                    success = True
+                else:
+                    print(f"❌ Telegram sendMessage API response error for {cid}: {res}")
+            except Exception as ex:
+                print(f"❌ Telegram send exception for {cid}: {ex}")
+        return success
+    except Exception as e:
+        print(f"❌ Telegram alert error: {e}")
+        return False
+
+def send_telegram_alert_async(message):
+    """Send Telegram alert asynchronously"""
+    try:
+        thread = Thread(target=send_telegram_alert, args=(message,), daemon=True)
+        thread.start()
+        print("✈️ Telegram alert thread started.")
+    except Exception as e:
+        print(f"❌ Error starting Telegram thread: {e}")
+
+# ============ NOTIFICATION FUNCTIONS ============
+
+def send_medicine_reminder(user, medication):
+    """TYPE 1 ALERT: Send scheduled medicine reminder to patient"""
+    settings = user.notification_settings
+    
+    # 1. Email notification to patient
+    if not settings or settings.email_enabled:
+        subject = f"💊 Scheduled Medicine Reminder: {medication.name}"
+        html = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f4;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 30px; border-radius: 10px; border-left: 5px solid #00D9FF;">
+                <h2 style="color: #00D9FF; margin-top: 0;">💊 TIME TO TAKE YOUR MEDICINE</h2>
+                <p>Hi <strong>{user.full_name or user.username}</strong>,</p>
+                <p>This is your scheduled reminder to take your prescribed medication:</p>
+                <div style="background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #e9ecef;">
+                    <p style="margin: 5px 0;"><strong>Medicine:</strong> {medication.name}</p>
+                    <p style="margin: 5px 0;"><strong>Dosage:</strong> {medication.dosage}</p>
+                    <p style="margin: 5px 0;"><strong>Scheduled Time:</strong> {medication.time}</p>
+                    {f'<p style="margin: 5px 0;"><strong>Notes:</strong> {medication.notes}</p>' if medication.notes else ''}
+                </div>
+                <p style="color: #666;">Don't forget to mark it as taken in your Vital Sense dashboard!</p>
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+                <p style="color: #999; font-size: 12px; margin-bottom: 0;">Automated scheduled medicine reminder from Vital Sense Health Monitoring System.</p>
+            </div>
+        </body>
+        </html>
+        """
+        send_email_async(user.email, subject, html)
+
+    # 2. Telegram Bot notification to patient
+    telegram_msg = f"💊 <b>SCHEDULED MEDICINE REMINDER</b> 💊\n\n"
+    telegram_msg += f"Hi <b>{user.full_name or user.username}</b>,\n"
+    telegram_msg += f"It's time to take your prescribed medication:\n\n"
+    telegram_msg += f"• <b>Medicine:</b> {medication.name}\n"
+    telegram_msg += f"• <b>Dosage:</b> {medication.dosage}\n"
+    telegram_msg += f"• <b>Scheduled Time:</b> {medication.time}\n"
+    if medication.notes:
+        telegram_msg += f"• <b>Notes:</b> {medication.notes}\n"
+    telegram_msg += f"\nPlease mark it as taken in your Vital Sense dashboard!"
+    
+    send_telegram_alert_async(telegram_msg)
+
+    # 3. SMS notification to patient
+    if (not settings or settings.sms_enabled) and user.phone:
+        sms_message = f"💊 REMINDER: Take {medication.name} ({medication.dosage}) at {medication.time}"
+        send_sms_async(user.phone, sms_message)
+
+def send_emergency_alert(user, vitals, alerts):
+    """Automatically send health alert email directly to the user's registered email address"""
+    if not user or not user.email:
+        print("❌ Cannot send health alert email: Registered user email missing.")
+        return
+    
+    subject = "🚨 Vital Sense: Health Alert Notification"
+    
+    alert_list_html = ''.join([
+        f'<li style="margin-bottom: 8px; color: {"#d9534f" if alert["level"] == "CRITICAL" else "#f0ad4e"}; font-weight: bold;">{alert["message"]}</li>'
+        for alert in alerts
+    ])
+    
+    timestamp_str = vitals.timestamp.strftime('%Y-%m-%d %H:%M:%S') if getattr(vitals, 'timestamp', None) else 'Just now'
+    
+    html = f"""
+    <html>
+    <body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f4;">
+        <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 30px; border-radius: 10px; border-left: 5px solid #FF4D4D;">
+            <h2 style="color: #FF4D4D; margin-top: 0;">🚨 AUTOMATED HEALTH ALERT</h2>
+            <p>Hi <strong>{user.full_name or user.username}</strong>,</p>
+            <p>Your logged health metrics are out of normal range. Here are the detected alerts:</p>
+            
+            <div style="background-color: #fff5f5; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #ffe0e0;">
+                <ul style="padding-left: 20px; margin: 0;">
+                    {alert_list_html}
+                </ul>
+            </div>
+
+            <div style="background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                <p style="margin: 4px 0;"><strong>Heart Rate:</strong> {vitals.heart_rate} bpm <span style="color: #888;">(Normal: 60-100 bpm)</span></p>
+                <p style="margin: 4px 0;"><strong>SpO2:</strong> {vitals.spo2}% <span style="color: #888;">(Normal: 95-100%)</span></p>
+                <p style="margin: 4px 0;"><strong>Stress Level:</strong> {vitals.stress_level}/10 <span style="color: #888;">(Normal: 1-5)</span></p>
+                <p style="margin: 4px 0; color: #777; font-size: 12px;"><strong>Logged At:</strong> {timestamp_str}</p>
+            </div>
+
+            <p style="color: #FF4D4D; font-weight: bold;">⚠️ Please take necessary precautions and consult a medical professional if you feel unwell.</p>
+            <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+            <p style="color: #999; font-size: 12px; margin-bottom: 0;">This is an automated health alert sent directly to your registered email address ({user.email}).</p>
+        </div>
+    </body>
+    </html>
+    """
+    
+    # Send email automatically to user's registered email + system alert mailbox (vitalsense.alerts@gmail.com)
+    target_emails = set()
+    if user and user.email and user.email.strip():
+        target_emails.add(user.email.strip())
+    if EMAIL_CONFIG.get('FROM_EMAIL') and EMAIL_CONFIG['FROM_EMAIL'].strip():
+        target_emails.add(EMAIL_CONFIG['FROM_EMAIL'].strip())
+        
+    for recipient in target_emails:
+        send_email_async(recipient, subject, html)
+        print(f"📧 Health alert email sent to: {recipient}")
+    
+    # Format & Send Telegram Bot Notification
+    telegram_msg = f"🚨 <b>VITAL SENSE HEALTH ALERT</b> 🚨\n\n"
+    telegram_msg += f"Hi <b>{user.full_name or user.username}</b>,\n"
+    telegram_msg += f"Your logged health metrics are out of normal range:\n\n"
+    telegram_msg += f"• <b>Heart Rate:</b> {vitals.heart_rate} bpm (Normal: 60-100 bpm)\n"
+    telegram_msg += f"• <b>SpO2:</b> {vitals.spo2}% (Normal: 95-100%)\n"
+    telegram_msg += f"• <b>Stress Level:</b> {vitals.stress_level}/10 (Normal: 1-5)\n\n"
+    telegram_msg += f"<b>Detected Alerts:</b>\n"
+    for alert in alerts:
+        telegram_msg += f"• {alert['message']}\n"
+    telegram_msg += f"\n⚠️ Please take necessary precautions and consult a doctor if unwell."
+
+    send_telegram_alert_async(telegram_msg)
+    
+    # SMS to user if phone number exists
+    settings = user.notification_settings
+    if (not settings or settings.sms_enabled) and user.phone:
+        first_alert = alerts[0]['message'] if alerts else 'Vitals out of range'
+        sms_message = f"🚨 HEALTH ALERT: HR={vitals.heart_rate}, SpO2={vitals.spo2}%. {first_alert}"
+        send_sms_async(user.phone, sms_message)
+
+    # SMS & Email to emergency contacts (Doctor / Family Member)
+    try:
+        emergency_contacts = EmergencyContact.query.filter_by(user_id=user.id).all()
+        for contact in emergency_contacts:
+            # Email to Emergency Contact (Family Doctor / Family Member)
+            if contact.email and contact.email.strip():
+                contact_subject = f"🚨 URGENT: Health Alert for Patient {user.full_name or user.username}"
+                contact_html = f"""
+                <html>
+                <body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f4;">
+                    <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 30px; border-radius: 10px; border-left: 5px solid #FF4D4D;">
+                        <h2 style="color: #FF4D4D;">🚨 EMERGENCY HEALTH ALERT FOR PATIENT</h2>
+                        <p>Dear <strong>{contact.name}</strong> ({contact.relation or 'Emergency Contact'}),</p>
+                        <p>This is an automated emergency alert regarding patient <strong>{user.full_name or user.username}</strong>.</p>
+                        <p><strong>Critical health metrics have exceeded normal ranges:</strong></p>
+                        <div style="background-color: #fff5f5; padding: 15px; border-radius: 5px; margin: 20px 0;">
+                            <p><strong>Heart Rate:</strong> {vitals.heart_rate} bpm (Normal: 60-100 bpm)</p>
+                            <p><strong>Oxygen Level (SpO2):</strong> {vitals.spo2}% (Normal: 95-100%)</p>
+                            <p><strong>Stress Level:</strong> {vitals.stress_level}/10 (Normal: 1-5)</p>
+                            <p><strong>Logged At:</strong> {timestamp_str}</p>
+                        </div>
+                        <p style="color: #FF4D4D; font-weight: bold;">⚠️ Please check on {user.full_name or user.username} immediately and ensure appropriate medical assistance is provided.</p>
+                        <hr style="border: 1px solid #eee; margin: 20px 0;">
+                        <p style="color: #999; font-size: 12px;">Automated emergency alert sent to designated emergency contacts by Vital Sense Health Monitoring System.</p>
+                    </div>
+                </body>
+                </html>
+                """
+                send_email_async(contact.email.strip(), contact_subject, contact_html)
+                print(f"📧 Emergency alert email sent to Emergency Contact: {contact.name} ({contact.email})")
+
+            # SMS to Emergency Contact
+            if contact.phone:
+                contact_sms = f"🚨 EMERGENCY: Patient {user.full_name or user.username} has out-of-range vitals - HR:{vitals.heart_rate}, SpO2:{vitals.spo2}%. Please check on them."
+                send_sms_async(contact.phone, contact_sms)
+    except Exception as e:
+        print(f"❌ Emergency contacts notification error: {e}")
+
+# ============ HELPER FUNCTIONS ============
+
+def calculate_stress_score(heart_rate, spo2, stress_level):
+    """Calculate overall stress score"""
+    score = 0
+    
+    if heart_rate < 60:
+        score += 20
+    elif heart_rate > 100:
+        score += (heart_rate - 100) * 0.5
+    
+    if spo2 < 95:
+        score += (95 - spo2) * 2
+    
+    score += stress_level * 10
+    
+    return min(round(score), 100)
+
+def check_emergency_conditions(user, vital):
+    """Check if vitals indicate emergency or out-of-range conditions"""
+    alerts = []
+    
+    # Oxygen saturation (Normal: 95-100%)
+    if vital.spo2 < 90:
+        alerts.append({
+            'level': 'CRITICAL',
+            'message': f'🚨 CRITICAL: Very low oxygen level ({vital.spo2}%) - Seek immediate medical attention!'
+        })
+    elif vital.spo2 < 95:
+        alerts.append({
+            'level': 'WARNING',
+            'message': f'⚠️ Low oxygen level detected ({vital.spo2}%) - Below normal range (95-100%)'
+        })
+    
+    # Heart rate (Normal: 60-100 bpm)
+    if vital.heart_rate > 150 or vital.heart_rate < 40:
+        alerts.append({
+            'level': 'CRITICAL',
+            'message': f'🚨 CRITICAL: Severe abnormal heart rate ({vital.heart_rate} bpm) - Seek immediate medical help!'
+        })
+    elif vital.heart_rate > 100:
+        alerts.append({
+            'level': 'WARNING',
+            'message': f'⚠️ High heart rate detected ({vital.heart_rate} bpm) - Rest and hydrate'
+        })
+    elif vital.heart_rate < 60:
+        alerts.append({
+            'level': 'WARNING',
+            'message': f'⚠️ Low heart rate detected ({vital.heart_rate} bpm) - Consult your doctor'
+        })
+    
+    # Stress level (Normal: 1-5)
+    if vital.stress_level > 8:
+        alerts.append({
+            'level': 'CRITICAL',
+            'message': f'⚠️ Very high stress level ({vital.stress_level}/10) - Take immediate steps to relax'
+        })
+    elif vital.stress_level > 5:
+        alerts.append({
+            'level': 'WARNING',
+            'message': f'⚠️ Elevated stress level ({vital.stress_level}/10) - Take time to rest and destress'
+        })
+    
+    if alerts:
+        send_emergency_alert(user, vital, alerts)
+    
+    return alerts
+
+# ============ PDF GENERATION ============
+
+def generate_health_report_pdf(user_id):
+    """Generate comprehensive health report PDF"""
+    user = User.query.get(user_id)
+    if not user:
+        return None
+    
+    # Create PDF buffer
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, topMargin=0.5*inch, bottomMargin=0.5*inch)
+    
+    # Container for PDF elements
+    elements = []
+    styles = getSampleStyleSheet()
+    
+    # Custom styles
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontSize=24,
+        textColor=colors.HexColor('#00D9FF'),
+        spaceAfter=30,
+        alignment=1  # Center
+    )
+    
+    heading_style = ParagraphStyle(
+        'CustomHeading',
+        parent=styles['Heading2'],
+        fontSize=16,
+        textColor=colors.HexColor('#00D9FF'),
+        spaceAfter=12,
+        spaceBefore=12
+    )
+    
+    # Title
+    elements.append(Paragraph("💓 Vital Sense Health Report", title_style))
+    elements.append(Spacer(1, 0.2*inch))
+    
+    # User Information
+    elements.append(Paragraph("Patient Information", heading_style))
+    user_data = [
+        ['Name:', user.full_name or user.username],
+        ['Email:', user.email],
+        ['Phone:', user.phone or 'Not provided'],
+        ['Age:', str(user.age) if user.age else 'Not provided'],
+        ['Report Date:', datetime.now().strftime('%Y-%m-%d %H:%M:%S')]
+    ]
+    user_table = Table(user_data, colWidths=[2*inch, 4*inch])
+    user_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#E8F4F8')),
+        ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('GRID', (0, 0), (-1, -1), 1, colors.grey)
+    ]))
+    elements.append(user_table)
+    elements.append(Spacer(1, 0.3*inch))
+    
+    # Vitals History & Analytics
+    elements.append(Paragraph("Health Trends & Analytics", heading_style))
+    vitals = Vital.query.filter_by(user_id=user_id).order_by(Vital.timestamp.desc()).limit(20).all()
+    
+    if vitals:
+        # Calculate averages
+        avg_hr = sum(v.heart_rate for v in vitals) / len(vitals)
+        avg_spo2 = sum(v.spo2 for v in vitals) / len(vitals)
+        avg_stress = sum(v.stress_level for v in vitals) / len(vitals)
+        avg_health_score = 100 - (sum((v.stress_score or 0) for v in vitals) / len(vitals))
+        
+        latest_stress_score = vitals[0].stress_score or 0
+        analytics_data = [
+            ['Metric', 'Average', 'Latest', 'Status'],
+            ['Heart Rate (bpm)', f'{avg_hr:.1f}', str(vitals[0].heart_rate), 
+             'Normal' if 60 <= vitals[0].heart_rate <= 100 else 'Abnormal'],
+            ['SpO2 (%)', f'{avg_spo2:.1f}', str(vitals[0].spo2),
+             'Normal' if vitals[0].spo2 >= 95 else 'Low'],
+            ['Stress Level', f'{avg_stress:.1f}', str(vitals[0].stress_level),
+             'Low' if vitals[0].stress_level <= 5 else 'Elevated'],
+            ['Health Score', f'{avg_health_score:.1f}', str(100 - latest_stress_score),
+             'Good' if latest_stress_score < 40 else 'Needs Attention']
+        ]
+        
+        analytics_table = Table(analytics_data, colWidths=[1.5*inch, 1.5*inch, 1.5*inch, 1.5*inch])
+        analytics_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#00D9FF')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 11),
+            ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+            ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+            ('GRID', (0, 0), (-1, -1), 1, colors.black)
+        ]))
+        elements.append(analytics_table)
+        elements.append(Spacer(1, 0.2*inch))
+        
+        # Recent vitals history
+        elements.append(Paragraph("Recent Vitals History (Last 10 Readings)", heading_style))
+        vitals_data = [['Date & Time', 'Heart Rate', 'SpO2', 'Stress', 'Score']]
+        for v in vitals[:10]:
+            vitals_data.append([
+                v.timestamp.strftime('%Y-%m-%d %H:%M'),
+                str(v.heart_rate),
+                str(v.spo2),
+                str(v.stress_level),
+                str(100 - (v.stress_score or 0))
+            ])
+        
+        vitals_table = Table(vitals_data, colWidths=[1.8*inch, 1.2*inch, 1.2*inch, 1.2*inch, 1.2*inch])
+        vitals_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#00D9FF')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.lightgrey]),
+            ('GRID', (0, 0), (-1, -1), 1, colors.black)
+        ]))
+        elements.append(vitals_table)
+    else:
+        elements.append(Paragraph("No vital signs data recorded yet.", styles['Normal']))
+    
+    elements.append(PageBreak())
+    
+    # Medications
+    elements.append(Paragraph("Medicine Reminders", heading_style))
+    medications = Medication.query.filter_by(user_id=user_id, status='active').all()
+    
+    if medications:
+        med_data = [['Medicine', 'Dosage', 'Time', 'Frequency', 'Notes']]
+        for med in medications:
+            med_data.append([
+                med.name,
+                med.dosage,
+                med.time,
+                (med.frequency or 'daily').capitalize(),
+                med.notes[:30] + '...' if med.notes and len(med.notes) > 30 else (med.notes or '-')
+            ])
+        
+        med_table = Table(med_data, colWidths=[1.5*inch, 1.2*inch, 1*inch, 1*inch, 1.8*inch])
+        med_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#00FF88')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
+            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.lightgrey]),
+            ('GRID', (0, 0), (-1, -1), 1, colors.black)
+        ]))
+        elements.append(med_table)
+    else:
+        elements.append(Paragraph("No active medicine reminders.", styles['Normal']))
+    
+    elements.append(Spacer(1, 0.3*inch))
+    
+    # Weekly Summary
+    elements.append(Paragraph("Weekly Summary", heading_style))
+    week_ago = datetime.now() - timedelta(days=7)
+    weekly_vitals = Vital.query.filter(
+        Vital.user_id == user_id,
+        Vital.timestamp >= week_ago
+    ).all()
+    
+    if weekly_vitals:
+        summary_text = f"""
+        <para>
+        • Total readings this week: {len(weekly_vitals)}<br/>
+        • Average Heart Rate: {sum(v.heart_rate for v in weekly_vitals) / len(weekly_vitals):.1f} bpm<br/>
+        • Average SpO2: {sum(v.spo2 for v in weekly_vitals) / len(weekly_vitals):.1f}%<br/>
+        • Average Stress Level: {sum(v.stress_level for v in weekly_vitals) / len(weekly_vitals):.1f}/10<br/>
+        • Health Score Trend: {'Improving' if len(weekly_vitals) > 1 and (weekly_vitals[0].stress_score or 0) < (weekly_vitals[-1].stress_score or 0) else 'Monitor'}<br/>
+        </para>
+        """
+        elements.append(Paragraph(summary_text, styles['Normal']))
+    else:
+        elements.append(Paragraph("No data recorded this week.", styles['Normal']))
+    
+    elements.append(Spacer(1, 0.3*inch))
+    
+    # Health Goals (placeholder - you can customize)
+    elements.append(Paragraph("Health Goals & Recommendations", heading_style))
+    latest_vital = vitals[0] if vitals else None
+    
+    if latest_vital:
+        goals = []
+        if latest_vital.heart_rate > 100:
+            goals.append("• Maintain heart rate between 60-100 bpm through regular exercise and relaxation")
+        if latest_vital.spo2 < 95:
+            goals.append("• Improve oxygen saturation through breathing exercises and consultation with doctor")
+        if latest_vital.stress_level > 5:
+            goals.append("• Reduce stress through meditation, yoga, or counseling")
+        goals.append("• Log vitals daily for consistent monitoring")
+        goals.append("• Take medications on time as prescribed")
+        goals.append("• Maintain healthy diet and exercise routine")
+        
+        for goal in goals:
+            elements.append(Paragraph(goal, styles['Normal']))
+    
+    elements.append(Spacer(1, 0.3*inch))
+    
+    # Emergency Contacts
+    elements.append(Paragraph("Emergency Contacts", heading_style))
+    emergency_contacts = EmergencyContact.query.filter_by(user_id=user_id).all()
+    
+    if emergency_contacts:
+        contact_data = [['Name', 'Phone', 'Relationship']]
+        for contact in emergency_contacts:
+            contact_data.append([contact.name, contact.phone, contact.relation or 'Other'])
+        
+        contact_table = Table(contact_data, colWidths=[2*inch, 2*inch, 2*inch])
+        contact_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#FF006E')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.lightgrey]),
+            ('GRID', (0, 0), (-1, -1), 1, colors.black)
+        ]))
+        elements.append(contact_table)
+    else:
+        elements.append(Paragraph("No emergency contacts added.", styles['Normal']))
+    
+    # Footer
+    elements.append(Spacer(1, 0.5*inch))
+    footer_text = """
+    <para align=center>
+    <font size=8 color=grey>
+    This report was generated by Vital Sense Health Monitoring System<br/>
+    For questions or concerns, please consult with your healthcare provider<br/>
+    Generated on: {}<br/>
+    </font>
+    </para>
+    """.format(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+    elements.append(Paragraph(footer_text, styles['Normal']))
+    
+    # Build PDF
+    doc.build(elements)
+    buffer.seek(0)
+    return buffer
+
+# ============ ROUTES ============
+
+@app.route('/api/auth/register', methods=['POST'])
+def register():
+    try:
+        data = request.json
+        username = data.get('username')
+        email = data.get('email')
+        password = data.get('password')
+        full_name = data.get('fullName')
+        phone = data.get('phone', '')
+        
+        if not username or not email or not password:
+            return jsonify({'success': False, 'message': 'Username, email, and password are required'}), 400
+        
+        if len(password) < 6:
+            return jsonify({'success': False, 'message': 'Password must be at least 6 characters'}), 400
+        
+        # Check existing user
+        if User.query.filter_by(username=username).first():
+            return jsonify({'success': False, 'message': 'Username already exists'}), 400
+        
+        if User.query.filter_by(email=email).first():
+            return jsonify({'success': False, 'message': 'Email already exists'}), 400
+        
+        # Create new user
+        new_user = User(
+            username=username,
+            email=email,
+            password_hash=generate_password_hash(password),
+            full_name=full_name or username,
+            phone=phone or ''
+        )
+        db.session.add(new_user)
+        db.session.commit()
+        
+        # Create default notification settings
+        settings = NotificationSetting(user_id=new_user.id)
+        db.session.add(settings)
+        db.session.commit()
+        
+        print(f"✅ New user registered: {username}")
+        
+        # Send welcome email
+        welcome_html = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; padding: 20px;">
+            <h2 style="color: #00D9FF;">Welcome to Vital Sense! 💓</h2>
+            <p>Hi {new_user.full_name},</p>
+            <p>Thank you for registering with Vital Sense - Your Personal Health Companion.</p>
+            <p>You can now start tracking your health vitals, set medicine reminders, and get personalized wellness recommendations.</p>
+            <p>Stay healthy!</p>
+            <hr>
+            <p style="color: #999; font-size: 12px;">This is an automated message from Vital Sense</p>
+        </body>
+        </html>
+        """
+        send_email_async(new_user.email, "Welcome to Vital Sense!", welcome_html)
+        
+        return jsonify({
+            'success': True,
+            'message': 'Registration successful',
+            'user': {
+                'id': new_user.id,
+                'username': new_user.username,
+                'email': new_user.email,
+                'full_name': new_user.full_name
+            }
+        })
+    except Exception as e:
+        db.session.rollback()
+        print(f"Registration error: {str(e)}")
+        return jsonify({'success': False, 'message': 'Registration failed'}), 500
+
+@app.route('/api/auth/login', methods=['POST'])
+def login():
+    try:
+        data = request.json
+        username = data.get('username')
+        password = data.get('password')
+        
+        if not username or not password:
+            return jsonify({'success': False, 'message': 'Username and password required'}), 400
+        
+        user = User.query.filter_by(username=username).first()
+        
+        if not user or not check_password_hash(user.password_hash, password):
+            return jsonify({'success': False, 'message': 'Invalid credentials'}), 401
+        
+        session['user_id'] = user.id
+        session['username'] = user.username
+        session.permanent = True
+        
+        print(f"✅ User logged in: {username}")
+        
+        return jsonify({
+            'success': True,
+            'message': 'Login successful',
+            'user': {
+                'id': user.id,
+                'username': user.username,
+                'email': user.email,
+                'full_name': user.full_name
+            }
+        })
+    except Exception as e:
+        print(f"Login error: {str(e)}")
+        return jsonify({'success': False, 'message': 'Login failed'}), 500
+
+@app.route('/api/auth/logout', methods=['POST'])
+def logout():
+    username = session.get('username')
+    session.clear()
+    print(f"✅ User logged out: {username}")
+    return jsonify({'success': True, 'message': 'Logged out successfully'})
+
+@app.route('/api/auth/status', methods=['GET'])
+def auth_status():
+    if 'user_id' in session:
+        user = User.query.get(session['user_id'])
+        if user:
+            return jsonify({
+                'authenticated': True,
+                'user': {
+                    'id': user.id,
+                    'username': user.username,
+                    'email': user.email,
+                    'full_name': user.full_name
+                }
+            })
+    return jsonify({'authenticated': False})
+
+# ============ VITALS ROUTES ============
+
+@app.route('/api/vitals', methods=['POST'])
+@login_required
+def add_vital():
+    try:
+        data = request.json
+        heart_rate = int(data.get('heartRate'))
+        spo2 = int(data.get('spo2'))
+        stress_level = int(data.get('stressLevel'))
+        
+        stress_score = calculate_stress_score(heart_rate, spo2, stress_level)
+        
+        vital = Vital(
+            user_id=session['user_id'],
+            heart_rate=heart_rate,
+            spo2=spo2,
+            stress_level=stress_level,
+            stress_score=stress_score
+        )
+        db.session.add(vital)
+        db.session.commit()
+        
+        # Check for emergency conditions
+        user = User.query.get(session['user_id'])
+        check_emergency_conditions(user, vital)
+        
+        print(f"📊 Vitals logged: User {session['username']} - HR={heart_rate}, SpO2={spo2}, Stress={stress_level}")
+        
+        return jsonify({
+            'success': True,
+            'data': {
+                'heartRate': vital.heart_rate,
+                'spo2': vital.spo2,
+                'stressLevel': vital.stress_level,
+                'stressScore': vital.stress_score,
+                'timestamp': vital.timestamp.isoformat()
+            }
+        })
+    except Exception as e:
+        db.session.rollback()
+        print(f"Vitals error: {str(e)}")
+        return jsonify({'success': False, 'message': 'Failed to log vitals'}), 500
+
+@app.route('/api/vitals', methods=['GET'])
+@login_required
+def get_vitals():
+    vitals = Vital.query.filter_by(user_id=session['user_id']).order_by(Vital.timestamp.desc()).limit(50).all()
+    return jsonify([{
+        'heartRate': v.heart_rate,
+        'spo2': v.spo2,
+        'stressLevel': v.stress_level,
+        'stressScore': v.stress_score,
+        'timestamp': v.timestamp.isoformat()
+    } for v in vitals])
+
+# ============ MEDICATIONS ROUTES ============
+
+@app.route('/api/medications', methods=['POST'])
+@login_required
+def add_medication():
+    try:
+        data = request.json
+        medication = Medication(
+            user_id=session['user_id'],
+            name=data.get('name'),
+            dosage=data.get('dosage'),
+            time=data.get('time'),
+            frequency=data.get('frequency', 'daily'),
+            notes=data.get('notes', '')  # Default to empty string
+        )
+        db.session.add(medication)
+        db.session.commit()
+        
+        print(f"💊 Medication added: {medication.name} at {medication.time}")
+        
+        # Send confirmation email
+        user = User.query.get(session['user_id'])
+        if user.notification_settings and user.notification_settings.email_enabled:
+            subject = "Medicine Reminder Added"
+            html = f"""
+            <html>
+            <body style="font-family: Arial, sans-serif;">
+                <h3 style="color: #00D9FF;">Medicine Reminder Set</h3>
+                <p>You've successfully added a medicine reminder:</p>
+                <p><strong>{medication.name}</strong> - {medication.dosage} at {medication.time}</p>
+                <p>We'll remind you when it's time to take your medication.</p>
+            </body>
+            </html>
+            """
+            send_email_async(user.email, subject, html)
+        
+        return jsonify({
+            'success': True,
+            'data': {
+                'id': medication.id,
+                'name': medication.name,
+                'dosage': medication.dosage,
+                'time': medication.time,
+                'frequency': medication.frequency,
+                'notes': medication.notes
+            }
+        })
+    except Exception as e:
+        db.session.rollback()  # Rollback on error
+        print(f"❌ Medication error: {str(e)}")
+        return jsonify({'success': False, 'message': 'Failed to add medication'}), 500
+
+@app.route('/api/medications', methods=['GET'])
+@login_required
+def get_medications():
+    medications = Medication.query.filter_by(user_id=session['user_id'], status='active').all()
+    return jsonify([{
+        'id': m.id,
+        'name': m.name,
+        'dosage': m.dosage,
+        'time': m.time,
+        'frequency': m.frequency,
+        'notes': m.notes,
+        'lastTaken': m.last_taken.isoformat() if m.last_taken else None
+    } for m in medications])
+
+@app.route('/api/medications/<int:med_id>', methods=['DELETE'])
+@login_required
+def delete_medication(med_id):
+    try:
+        medication = Medication.query.filter_by(id=med_id, user_id=session['user_id']).first()
+        if medication:
+            db.session.delete(medication)
+            db.session.commit()
+            return jsonify({'success': True})
+        return jsonify({'success': False, 'message': 'Medication not found'}), 404
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Delete medication error: {e}")
+        return jsonify({'success': False, 'message': 'Failed to delete medication'}), 500
+
+# ============ EMERGENCY CONTACTS ============
+
+@app.route('/api/emergency-contacts', methods=['POST'])
+@login_required
+def add_emergency_contact():
+    try:
+        data = request.json
+        contact = EmergencyContact(
+            user_id=session['user_id'],
+            name=data.get('name'),
+            phone=data.get('phone'),
+            email=data.get('email', ''),
+            relation=data.get('relation', '')
+        )
+        db.session.add(contact)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'data': {
+                'id': contact.id,
+                'name': contact.name,
+                'phone': contact.phone,
+                'email': contact.email or '',
+                'relation': contact.relation
+            }
+        })
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Add emergency contact error: {e}")
+        return jsonify({'success': False}), 500
+
+@app.route('/api/emergency-contacts', methods=['GET'])
+@login_required
+def get_emergency_contacts():
+    contacts = EmergencyContact.query.filter_by(user_id=session['user_id']).all()
+    return jsonify([{
+        'id': c.id,
+        'name': c.name,
+        'phone': c.phone,
+        'email': c.email or '',
+        'relation': c.relation
+    } for c in contacts])
+
+@app.route('/api/emergency-contacts/<int:contact_id>', methods=['DELETE'])
+@login_required
+def delete_emergency_contact(contact_id):
+    try:
+        contact = EmergencyContact.query.filter_by(id=contact_id, user_id=session['user_id']).first()
+        if contact:
+            db.session.delete(contact)
+            db.session.commit()
+            return jsonify({'success': True})
+        return jsonify({'success': False, 'message': 'Contact not found'}), 404
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Delete emergency contact error: {e}")
+        return jsonify({'success': False, 'message': 'Failed to delete contact'}), 500
+
+# ============ PROFILE ============
+
+@app.route('/api/profile', methods=['GET', 'PUT'])
+@login_required
+def profile():
+    user = User.query.get(session['user_id'])
+    
+    if request.method == 'GET':
+        return jsonify({
+            'success': True,
+            'profile': {
+                'username': user.username,
+                'email': user.email,
+                'fullName': user.full_name,
+                'phone': user.phone,
+                'age': user.age
+            }
+        })
+    
+    elif request.method == 'PUT':
+        try:
+            data = request.json
+            user.full_name = data.get('fullName', user.full_name)
+            user.email = data.get('email', user.email)
+            user.phone = data.get('phone', user.phone)
+            user.age = data.get('age', user.age)
+            db.session.commit()
+            return jsonify({'success': True, 'message': 'Profile updated'})
+        except:
+            db.session.rollback()
+            return jsonify({'success': False}), 500
+
+# ============ NOTIFICATION SETTINGS ============
+
+@app.route('/api/notifications/settings', methods=['GET', 'PUT'])
+@login_required
+def notification_settings():
+    settings = NotificationSetting.query.filter_by(user_id=session['user_id']).first()
+    
+    if not settings:
+        settings = NotificationSetting(user_id=session['user_id'])
+        db.session.add(settings)
+        db.session.commit()
+    
+    if request.method == 'GET':
+        return jsonify({
+            'email': settings.email_enabled,
+            'sms': settings.sms_enabled,
+            'emergency': settings.emergency_enabled
+        })
+    
+    elif request.method == 'PUT':
+        try:
+            data = request.json
+            settings.email_enabled = data.get('email', True)
+            settings.sms_enabled = data.get('sms', True)
+            settings.emergency_enabled = data.get('emergency', True)
+            db.session.commit()
+            return jsonify({'success': True})
+        except:
+            db.session.rollback()
+            return jsonify({'success': False}), 500
+
+# ============ PDF EXPORT ============
+
+@app.route('/api/export/pdf', methods=['GET'])
+@login_required
+def export_pdf():
+    try:
+        pdf_buffer = generate_health_report_pdf(session['user_id'])
+        if pdf_buffer:
+            user = User.query.get(session['user_id'])
+            filename = f"vital_sense_report_{user.username}_{datetime.now().strftime('%Y%m%d')}.pdf"
+            return send_file(
+                pdf_buffer,
+                mimetype='application/pdf',
+                as_attachment=True,
+                download_name=filename  # Updated for Flask 2.0+
+            )
+        return jsonify({'success': False, 'message': 'Failed to generate PDF'}), 500
+    except Exception as e:
+        print(f"❌ PDF generation error: {str(e)}")
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+# ============ SCHEDULED TASKS ============
+
+def check_medication_reminders():
+    """Check and send medication reminders"""
+    with app.app_context():
+        try:
+            current_time = datetime.now().strftime('%H:%M')
+            medications = Medication.query.filter_by(time=current_time, status='active').all()
+            
+            for medication in medications:
+                user = User.query.get(medication.user_id)
+                if user:
+                    send_medicine_reminder(user, medication)
+        except Exception as e:
+            print(f"❌ Error in medication reminders: {str(e)}")
+
+# Schedule medication checks every minute
+schedule.every(1).minute.do(check_medication_reminders)
+
+def run_scheduler():
+    """Run scheduled tasks in background"""
+    while True:
+        try:
+            schedule.run_pending()
+        except Exception as e:
+            print(f"❌ Scheduler error: {str(e)}")
+        time.sleep(60)
+
+# ============ INITIALIZATION ============
+
+def init_db():
+    """Initialize database"""
+    with app.app_context():
+        db.create_all()
+        print("✅ Database initialized")
+
+# ============ MAIN ============
+
+# NOTE: removed the "__main__" runtime block that started the scheduler and called app.run.
+# Initialization and server start are now handled by run.py
+# ====== Frontend routes — always render templates from templates/ ======
+@app.route('/')
+def index():
+	# If user authenticated, render dashboard; otherwise render login
+	if 'user_id' in session:
+		try:
+			return render_template('index.html')
+		except Exception:
+			return app.send_static_file('index.html')
+	else:
+		try:
+			return render_template('auth.html')
+		except Exception:
+			return app.send_static_file('auth.html')
+
+@app.route('/auth.html')
+def auth():
+	# If already logged in, send to dashboard
+	if 'user_id' in session:
+		try:
+			return render_template('index.html')
+		except Exception:
+			return app.send_static_file('index.html')
+	try:
+		return render_template('auth.html')
+	except Exception:
+		return app.send_static_file('auth.html')
+
+@app.route('/index.html')
+def dashboard():
+	# protect direct index.html access by checking session; if not authenticated send login
+	if 'user_id' in session:
+		try:
+			return render_template('index.html')
+		except Exception:
+			return app.send_static_file('index.html')
+	return render_template('auth.html') if app.template_folder else app.send_static_file('auth.html')
+
+
+# ============ ANALYTICS / REMINDERS ENDPOINTS ============
+
+@app.route('/api/analytics/weekly', methods=['GET'])
+@login_required
+def analytics_weekly():
+    """Return weekly summary and generated health goals for the logged-in user."""
+    try:
+        user_id = session['user_id']
+        week_ago = datetime.now() - timedelta(days=7)
+        weekly_vitals = Vital.query.filter(
+            Vital.user_id == user_id,
+            Vital.timestamp >= week_ago
+        ).order_by(Vital.timestamp.desc()).all()
+
+        if not weekly_vitals:
+            return jsonify({'totalReadings': 0, 'goals': [], 'averages': {}})
+
+        total = len(weekly_vitals)
+        avg_hr = sum(v.heart_rate for v in weekly_vitals) / total
+        avg_spo2 = sum(v.spo2 for v in weekly_vitals) / total
+        avg_stress = sum(v.stress_level for v in weekly_vitals) / total
+
+        # Determine trend (compare newest vs oldest stress_score)
+        trend = 'Monitor'
+        if total > 1:
+            newest = weekly_vitals[0]
+            oldest = weekly_vitals[-1]
+            if (newest.stress_score or 0) < (oldest.stress_score or 0):
+                trend = 'Improving'
+            else:
+                trend = 'Monitor'
+
+        # Generate simple actionable goals based on latest metrics
+        latest = weekly_vitals[0]
+        goals = []
+        if latest.heart_rate > 100:
+            goals.append('Maintain heart rate between 60-100 bpm via exercise and relaxation')
+        if latest.spo2 < 95:
+            goals.append('Practice breathing exercises and consult a healthcare provider if low SpO2 persists')
+        if latest.stress_level > 5:
+            goals.append('Reduce stress: try meditation, short walks, or breathing breaks daily')
+        if not goals:
+            goals.append('Keep logging vitals daily and maintain current routine')
+
+        return jsonify({
+            'totalReadings': total,
+            'averages': {
+                'heartRate': round(avg_hr, 1),
+                'spo2': round(avg_spo2, 1),
+                'stress': round(avg_stress, 1),
+                'trend': trend
+            },
+            'goals': goals
+        })
+    except Exception as e:
+        print(f"❌ analytics_weekly error: {e}")
+        return jsonify({'error': 'Failed to compute weekly analytics'}), 500
+
+@app.route('/api/reminders/weekly', methods=['GET'])
+@login_required
+def reminders_weekly():
+    """Return upcoming medication reminders for the next 7 days for the logged-in user."""
+    try:
+        user_id = session['user_id']
+        meds = Medication.query.filter_by(user_id=user_id, status='active').all()
+        today = datetime.now().date()
+        next_days = [today + timedelta(days=i) for i in range(7)]
+        occurrences = []
+
+        for med in meds:
+            freq = (med.frequency or 'daily').lower()
+            # assume med.time stored as "HH:MM"
+            for day in next_days:
+                include = False
+                if freq in ('daily', 'twice', 'thrice'):
+                    include = True
+                elif freq == 'weekly':
+                    # include if same weekday as created_at (fallback to today if missing)
+                    created_weekday = med.created_at.weekday() if med.created_at else today.weekday()
+                    if day.weekday() == created_weekday:
+                        include = True
+
+                if include:
+                    occurrences.append({
+                        'date': day.isoformat(),
+                        'time': med.time,
+                        'name': med.name,
+                        'dosage': med.dosage,
+                        'frequency': med.frequency
+                    })
+
+        # sort occurrences by date/time
+        def keyfn(o):
+            return (o['date'], o['time'] or '')
+        occurrences.sort(key=keyfn)
+
+        return jsonify({'upcoming': occurrences})
+    except Exception as e:
+        print(f"❌ reminders_weekly error: {e}")
+        return jsonify({'error': 'Failed to compute reminders'}), 500
+
+# ============ ADD: ROUTES TO RENDER PAGES ============
+@app.route('/health-goals')
+def health_goals_page():
+    if 'user_id' in session:
+        try:
+            return render_template('health_goals.html')
+        except Exception:
+            return app.send_static_file('health_goals.html')
+    return render_template('auth.html') if app.template_folder else app.send_static_file('auth.html')
+
+
+@app.route('/api/chat', methods=['POST'])
+def ai_chat():
+    """Multilingual AI wellness chatbot endpoint.
+    Accepts JSON: { message: str, target_lang?: 'en'|'es'|'fr'|'hi'|... }
+    """
+    try:
+        # If OpenAI key/client not configured, return a mock fallback for testing
+        if not OPENAI_API_KEY or not client:
+            mock_reply = (
+                "Hello — this is a mock Vital Sense response because the OpenAI API key is not configured. "
+                "Quick wellness tip: keep a consistent sleep schedule, stay hydrated, and take short walks every hour."
+            )
+            return jsonify({'reply': mock_reply, 'mock': True})
+
+        data = request.get_json(force=True) or {}
+        message = (data.get('message') or '').strip()
+        target_lang = data.get('target_lang') or ''
+        if not message:
+            return jsonify({'error': 'message is required'}), 400
+
+        # Optionally include latest vitals for personalization if user is logged in
+        user_context = ''
+        if 'user_id' in session:
+            user = User.query.get(session['user_id'])
+            latest = Vital.query.filter_by(user_id=session['user_id']).order_by(Vital.timestamp.desc()).first()
+            if user:
+                user_context += f"User name: {user.full_name or user.username}. "
+            if latest:
+                user_context += f"Latest vitals — HR: {latest.heart_rate} bpm, SpO2: {latest.spo2}%, Stress: {latest.stress_level}/10."
+
+        system_prompt = (
+            "You are Vital Sense, an empathetic AI wellness assistant that provides concise, evidence-based wellness recommendations, "
+            "safely and non-diagnostically. When asked, provide actionable tips about sleep, stress, exercise, medication adherence, and healthy habits."
+        )
+        if target_lang:
+            system_prompt += f" Always respond in the language code '{target_lang}'."
+        else:
+            system_prompt += " Detect the user's language and respond in the same language unless otherwise requested."
+
+        # Build messages for chat completion
+        messages = [
+            { 'role': 'system', 'content': system_prompt },
+        ]
+        if user_context:
+            messages.append({ 'role': 'system', 'content': f'Personalization context: {user_context}' })
+        messages.append({ 'role': 'user', 'content': message })
+
+        # Call OpenAI using the v1 `OpenAI` client
+        if not client:
+            return jsonify({'error': 'OpenAI client not available on server.'}), 500
+
+        import traceback
+        try:
+            resp = client.chat.completions.create(
+                model=os.getenv('OPENAI_MODEL', 'gpt-3.5-turbo'),
+                messages=messages,
+                max_tokens=500,
+                temperature=0.7
+            )
+
+            reply = ''
+            if resp and getattr(resp, 'choices', None):
+                first = resp.choices[0]
+                content = None
+                try:
+                    # try attribute-style access
+                    content = first.message.content
+                except Exception:
+                    try:
+                        # fallback to dict-style
+                        content = first['message']['content']
+                    except Exception:
+                        content = None
+                if content:
+                    reply = content.strip()
+
+            # If we got an empty reply, surface a clear message
+            if not reply:
+                print("❌ ai_chat: OpenAI returned no reply (empty content). Full response:", repr(resp))
+                return jsonify({'error': 'AI chat returned no content from model.'}), 502
+
+            return jsonify({'reply': reply})
+        except Exception as e:
+            tb = traceback.format_exc()
+            print(f"❌ ai_chat exception: {e}\n{tb}")
+            # Redact potential API keys from the error message before returning
+            err_type = e.__class__.__name__
+            err_msg = str(e)
+            err_msg = re.sub(r"(sk-[A-Za-z0-9\-_]+|gsk_[A-Za-z0-9\-_]+)", "<REDACTED_API_KEY>", err_msg)
+            # Provide a concise, user-friendly guidance message without secrets
+            guidance = "OpenAI authentication failed. Ensure a valid OPENAI_API_KEY is set in your .env and restart the app."
+            return jsonify({'error': 'AI chat failed to generate a response', 'detail': f"{err_type}: {err_msg}", 'guidance': guidance}), 500
+    except Exception as e:
+        print(f"❌ ai_chat error: {e}")
+        return jsonify({'error': 'AI chat failed to generate a response'}), 500
+
+
+# ============ MISSING ENDPOINTS ============
+
+@app.route('/api/analytics/goals', methods=['GET'])
+@login_required
+def analytics_goals():
+    """Return personalized health goals based on latest vitals."""
+    try:
+        user_id = session['user_id']
+        latest = Vital.query.filter_by(user_id=user_id).order_by(Vital.timestamp.desc()).first()
+
+        goals = []
+        if latest:
+            if latest.heart_rate > 100:
+                goals.append('Maintain heart rate between 60-100 bpm via exercise and relaxation')
+            if latest.spo2 < 95:
+                goals.append('Practice breathing exercises and consult a healthcare provider if low SpO2 persists')
+            if latest.stress_level > 5:
+                goals.append('Reduce stress: try meditation, short walks, or breathing breaks daily')
+        if not goals:
+            goals.append('Keep logging vitals daily and maintain current routine')
+        goals.append('Log vitals daily for consistent monitoring')
+        goals.append('Take medications on time as prescribed')
+        goals.append('Maintain healthy diet and exercise routine')
+
+        return jsonify({'goals': goals})
+    except Exception as e:
+        print(f"❌ analytics_goals error: {e}")
+        return jsonify({'error': 'Failed to compute goals'}), 500
+
+
+@app.route('/api/reminders/today', methods=['GET'])
+@login_required
+def reminders_today():
+    """Return medication reminders for today for the logged-in user."""
+    try:
+        user_id = session['user_id']
+        meds = Medication.query.filter_by(user_id=user_id, status='active').all()
+        today_list = []
+
+        for med in meds:
+            freq = (med.frequency or 'daily').lower()
+            # Daily, twice, thrice all happen today; weekly only on matching day
+            if freq in ('daily', 'twice', 'thrice'):
+                today_list.append({
+                    'time': med.time,
+                    'name': med.name,
+                    'dosage': med.dosage,
+                    'frequency': med.frequency
+                })
+            elif freq == 'weekly':
+                today_weekday = datetime.now().weekday()
+                created_weekday = med.created_at.weekday() if med.created_at else today_weekday
+                if today_weekday == created_weekday:
+                    today_list.append({
+                        'time': med.time,
+                        'name': med.name,
+                        'dosage': med.dosage,
+                        'frequency': med.frequency
+                    })
+
+        today_list.sort(key=lambda o: o['time'] or '')
+        return jsonify({'today': today_list})
+    except Exception as e:
+        print(f"❌ reminders_today error: {e}")
+        return jsonify({'error': 'Failed to compute today reminders'}), 500
+
+
+@app.route('/today-reminders')
+def today_reminders_page():
+    if 'user_id' in session:
+        try:
+            return render_template('today_reminders.html')
+        except Exception:
+            return app.send_static_file('today_reminders.html')
+    return render_template('auth.html') if app.template_folder else app.send_static_file('auth.html')

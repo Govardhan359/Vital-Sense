@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Health Goals — Vital Sense</title>
+  <style>
+    body{font-family:Segoe UI,Roboto,Arial;margin:20px;background:#0F1428;color:#E0E0E0}
+    .container{max-width:900px;margin:0 auto}
+    h1{color:#00D9FF}
+    .goal{background:#1A1F3A;padding:16px;border-radius:10px;border:1px solid #2A2F4A;margin-bottom:10px}
+    a.back{color:#00D9FF;text-decoration:none;margin-bottom:12px;display:inline-block}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a class="back" href="/">← Back to Dashboard</a>
+    <h1>Personalized Health Goals</h1>
+    <div id="goalsContainer">Loading...</div>
+    <hr style="margin:20px 0; border-color:#2A2F4A">
+
+    <h2 style="color:#00D9FF; margin-top:6px">Wellness Chat — AI Recommendations</h2>
+    <div id="chatWidget" style="background:#0B1220;padding:16px;border-radius:10px;border:1px solid #2A2F4A;margin-top:12px">
+      <div id="chatHistory" style="max-height:300px; overflow:auto; padding:8px; background:#071023; border-radius:6px; margin-bottom:8px; color:#E0E0E0">Start a conversation about wellness...</div>
+      <div style="display:flex; gap:8px; margin-bottom:8px; align-items:center">
+        <select id="targetLang" style="background:#0F1724;color:#E0E0E0;padding:8px;border-radius:6px;border:1px solid #25324A">
+          <option value="">Auto (respond in user language)</option>
+          <option value="en">English</option>
+          <option value="es">Spanish</option>
+          <option value="fr">French</option>
+          <option value="hi">Hindi</option>
+          <option value="zh">Chinese (Simplified)</option>
+        </select>
+        <button id="clearChat" style="background:#2A2F4A;color:#fff;padding:8px;border-radius:6px;border:none">Clear</button>
+      </div>
+      <textarea id="chatInput" rows="3" style="width:100%; padding:10px; border-radius:6px; background:#071023; color:#E0E0E0; border:1px solid #25324A" placeholder="Ask about sleep, stress, exercise, meds, or healthy habits..."></textarea>
+      <div style="display:flex; justify-content:flex-end; margin-top:8px">
+        <button id="sendChat" style="background:#00D9FF;color:#0F1428;padding:10px 14px;border-radius:8px;border:none;font-weight:600">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadGoals() {
+      try {
+        const resp = await fetch('/api/analytics/goals', { credentials: 'include' });
+        const data = await resp.json();
+        const el = document.getElementById('goalsContainer');
+        const goals = (data && data.goals) || [];
+        if (!goals.length) {
+          el.innerHTML = '<p style="color:#999">No goals suggested yet. Log vitals to generate goals.</p>';
+          return;
+        }
+        el.innerHTML = goals.map(g => `<div class="goal">• ${g}</div>`).join('');
+      } catch (e) {
+        document.getElementById('goalsContainer').innerText = 'Failed to load goals.';
+      }
+    }
+    window.addEventListener('load', loadGoals);
+  </script>
+  <script src="/static/wellness_chat.js"></script>
+</body>
+</html>
