@@ -132,17 +132,57 @@
             gap: 12px;
         }
 
-        .user-info {
+        .user-pill-btn {
             color: var(--text-main);
             font-weight: 600;
             font-size: 13px;
-            padding: 6px 14px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 20px;
+            padding: 6px 14px 6px 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .user-pill-btn:hover {
+            background: rgba(0, 217, 255, 0.12);
+            border-color: rgba(0, 217, 255, 0.45);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 16px rgba(0, 217, 255, 0.2);
+            color: #FFFFFF;
+        }
+
+        .user-pill-btn.active {
+            background: rgba(0, 217, 255, 0.18);
+            border-color: rgba(0, 217, 255, 0.55);
+            box-shadow: 0 0 20px rgba(0, 217, 255, 0.3);
+            color: #FFFFFF;
+        }
+
+        .user-avatar-mini {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.35), rgba(16, 185, 129, 0.35));
+            border: 1px solid rgba(0, 217, 255, 0.5);
             display: flex;
             align-items: center;
-            gap: 6px;
+            justify-content: center;
+            color: #38BDF8;
+        }
+
+        .chevron-ind {
+            opacity: 0.5;
+            transition: transform 0.2s ease;
+        }
+
+        .user-pill-btn:hover .chevron-ind {
+            opacity: 1;
+            transform: translateX(2px);
         }
 
         /* Hero / Showcase Frame */
@@ -759,16 +799,13 @@
                 <i data-lucide="line-chart" class="icon-sm"></i>
                 <span>Analytics</span>
             </button>
-            <button class="nav-item" onclick="navigateTo('profile')">
-                <i data-lucide="settings" class="icon-sm"></i>
-                <span>Profile</span>
-            </button>
         </div>
         <div class="navbar-right">
-            <div class="user-info">
-                <i data-lucide="user" class="icon-sm"></i>
+            <button id="userProfileBtn" class="user-pill-btn" onclick="navigateTo('profile')" title="Patient Profile, Emergency Contacts &amp; Settings">
+                <span class="user-avatar-mini"><i data-lucide="user" class="icon-xs"></i></span>
                 <span id="username">Loading...</span>
-            </div>
+                <i data-lucide="chevron-right" class="icon-xs chevron-ind"></i>
+            </button>
             <button class="metal-btn" onclick="downloadReport()">
                 <i data-lucide="file-text" class="icon-sm"></i>
                 <span>Export PDF</span>
@@ -1372,11 +1409,18 @@
             document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
             
+            const userBtn = document.getElementById('userProfileBtn');
+            if (userBtn) userBtn.classList.remove('active');
+            
             const targetPage = document.getElementById(page);
             if (targetPage) targetPage.classList.add('active');
             
-            const navBtn = Array.from(document.querySelectorAll('.nav-item')).find(el => el.getAttribute('onclick')?.includes(page));
+            const navBtn = Array.from(document.querySelectorAll('.nav-item')).find(el => el.getAttribute('onclick')?.includes(`'${page}'`));
             if (navBtn) navBtn.classList.add('active');
+            
+            if (page === 'profile' && userBtn) {
+                userBtn.classList.add('active');
+            }
             
             currentPage = page;
             refreshIcons();
