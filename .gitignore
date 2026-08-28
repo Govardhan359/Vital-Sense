@@ -6,3 +6,7 @@ __pycache__/
 *.db
 instance/
 .vscode/
+node_modules/
+dist/
+.next/
+
