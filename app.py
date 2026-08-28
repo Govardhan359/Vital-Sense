@@ -3,6 +3,13 @@
 # File: app.py
 # ============================================
 
+import sys
+# Fix emoji/unicode print crashes on Windows terminals (cp1252 encoding)
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8')
+
 from flask import Flask, request, jsonify, session, send_file, render_template
 from flask_cors import CORS
 from flask_sqlalchemy import SQLAlchemy
@@ -148,8 +155,26 @@ def login_required(f):
 
 # ============ EMAIL FUNCTIONS ============
 
+@app.route('/debug/email-config')
+def debug_email():
+    """Debug route to check email config"""
+    return jsonify({
+        "server": EMAIL_CONFIG.get('SMTP_SERVER'),
+        "port": EMAIL_CONFIG.get('SMTP_PORT'),
+        "user_configured": bool(EMAIL_CONFIG.get('SMTP_USERNAME')),
+        "pass_configured": bool(EMAIL_CONFIG.get('SMTP_PASSWORD')),
+        "from_email": EMAIL_CONFIG.get('FROM_EMAIL')
+    })
+
 def send_email(to_email, subject, html_content):
     """Send email using SMTP"""
+    # Guard: check credentials are configured before attempting SMTP
+    if not EMAIL_CONFIG.get('SMTP_USERNAME') or not EMAIL_CONFIG.get('SMTP_PASSWORD') or not EMAIL_CONFIG.get('FROM_EMAIL'):
+        print(f"[ERROR] Email NOT sent to {to_email} — SMTP credentials missing in .env file!")
+        print(f"   SMTP_USERNAME={EMAIL_CONFIG.get('SMTP_USERNAME')!r}")
+        print(f"   SMTP_PASSWORD={'***set***' if EMAIL_CONFIG.get('SMTP_PASSWORD') else None!r}")
+        print(f"   FROM_EMAIL={EMAIL_CONFIG.get('FROM_EMAIL')!r}")
+        return False
     try:
         msg = MIMEMultipart('alternative')
         msg['Subject'] = subject
@@ -164,10 +189,10 @@ def send_email(to_email, subject, html_content):
             server.login(EMAIL_CONFIG['SMTP_USERNAME'], EMAIL_CONFIG['SMTP_PASSWORD'])
             server.send_message(msg)
         
-        print(f"✅ Email sent to {to_email}")
+        print(f"[OK] Email sent to {to_email}")
         return True
     except Exception as e:
-        print(f"❌ Email error: {str(e)}")
+        print(f"[ERROR] Email error sending to {to_email}: {str(e)}")
         return False
 
 def send_email_async(to_email, subject, html_content):
@@ -175,9 +200,9 @@ def send_email_async(to_email, subject, html_content):
     try:
         thread = Thread(target=send_email, args=(to_email, subject, html_content), daemon=True)
         thread.start()
-        print(f"✅ Email thread started for {to_email}")
+        print(f"[OK] Email thread started for {to_email}")
     except Exception as e:
-        print(f"❌ Error starting email thread: {str(e)}")
+        print(f"[ERROR] Error starting email thread: {str(e)}")
 
 # ============ SMS FUNCTIONS ============
 
@@ -190,10 +215,10 @@ def send_sms(to_phone, message):
             from_=TWILIO_CONFIG['PHONE_NUMBER'],
             to=to_phone
         )
-        print(f"✅ SMS sent to {to_phone}")
+        print(f"[OK] SMS sent to {to_phone}")
         return True
     except Exception as e:
-        print(f"❌ SMS error: {str(e)}")
+        print(f"[ERROR] SMS error: {str(e)}")
         return False
 
 def send_sms_async(to_phone, message):
@@ -201,9 +226,9 @@ def send_sms_async(to_phone, message):
     try:
         thread = Thread(target=send_sms, args=(to_phone, message), daemon=True)
         thread.start()
-        print(f"✅ SMS thread started for {to_phone}")
+        print(f"[OK] SMS thread started for {to_phone}")
     except Exception as e:
-        print(f"❌ Error starting SMS thread: {str(e)}")
+        print(f"[ERROR] Error starting SMS thread: {str(e)}")
 
 # ============ TELEGRAM FUNCTIONS ============
 
@@ -1026,7 +1051,51 @@ def add_emergency_contact():
         )
         db.session.add(contact)
         db.session.commit()
-        
+
+        # --- Notify the emergency contact that they have been registered ---
+        user = User.query.get(session['user_id'])
+        patient_name = user.full_name or user.username if user else 'a Vital Sense user'
+
+        # Email confirmation to the emergency contact
+        if contact.email and contact.email.strip():
+            confirm_subject = f"You are now an Emergency Contact for {patient_name} on Vital Sense"
+            confirm_html = f"""
+            <html>
+            <body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f4;">
+                <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 30px;
+                            border-radius: 10px; border-left: 5px solid #FF4D4D;">
+                    <h2 style="color: #FF4D4D; margin-top: 0;">🚨 Emergency Contact Registration</h2>
+                    <p>Dear <strong>{contact.name}</strong>,</p>
+                    <p>You have been added as an <strong>Emergency Contact</strong> ({contact.relation or 'Emergency Contact'})
+                    for <strong>{patient_name}</strong> on the Vital Sense Health Monitoring platform.</p>
+                    <div style="background-color: #fff5f5; padding: 15px; border-radius: 8px;
+                                margin: 20px 0; border: 1px solid #ffe0e0;">
+                        <p style="margin: 5px 0;">📋 <strong>What this means:</strong></p>
+                        <p style="margin: 5px 0; color: #555;">If {patient_name}'s health vitals (heart rate, SpO2, or
+                        stress levels) exceed safe thresholds, you will automatically receive an alert
+                        via email and SMS so you can take immediate action.</p>
+                    </div>
+                    <p style="color: #555;">If you believe this was added in error, please contact {patient_name} directly.</p>
+                    <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+                    <p style="color: #999; font-size: 12px; margin-bottom: 0;">Automated notification from
+                    Vital Sense Health Monitoring System.</p>
+                </div>
+            </body>
+            </html>
+            """
+            send_email_async(contact.email.strip(), confirm_subject, confirm_html)
+            print(f"📧 Emergency contact confirmation email sent to: {contact.email}")
+
+        # SMS confirmation to the emergency contact's phone
+        if contact.phone:
+            confirm_sms = (
+                f"Hi {contact.name}, you've been added as emergency contact "
+                f"({contact.relation or 'Emergency Contact'}) for {patient_name} on Vital Sense. "
+                f"You'll be alerted via SMS if their health vitals go critical."
+            )
+            send_sms_async(contact.phone, confirm_sms)
+            print(f"📱 Emergency contact confirmation SMS sent to: {contact.phone}")
+
         return jsonify({
             'success': True,
             'data': {
@@ -1516,3 +1585,11 @@ def today_reminders_page():
         except Exception:
             return app.send_static_file('today_reminders.html')
     return render_template('auth.html') if app.template_folder else app.send_static_file('auth.html')
+
+
+if __name__ == '__main__':
+    with app.app_context():
+        db.create_all()
+    port = int(os.getenv('PORT', 5001))
+    print(f"Starting Vital Sense on http://127.0.0.1:{port}")
+    app.run(debug=True, port=port)

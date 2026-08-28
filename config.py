@@ -38,3 +38,9 @@ class Config:
 		'AUTH_TOKEN': os.getenv('TWILIO_AUTH_TOKEN'),
 		'PHONE_NUMBER': os.getenv('TWILIO_PHONE_NUMBER')
 	}
+
+	# Telegram
+	TELEGRAM_CONFIG = {
+		'BOT_TOKEN': os.getenv('TELEGRAM_BOT_TOKEN'),
+		'CHAT_ID': os.getenv('TELEGRAM_CHAT_ID')
+	}

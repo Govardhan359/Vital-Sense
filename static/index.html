@@ -244,8 +244,35 @@
             border-radius: 8px;
             font-size: 14px;
             color: #E0E0E0;
+            -webkit-text-fill-color: #E0E0E0;
             font-family: inherit;
             transition: all 0.3s;
+        }
+
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover,
+        input:-webkit-autofill:focus,
+        input:-webkit-autofill:active {
+            -webkit-text-fill-color: #E0E0E0 !important;
+            -webkit-box-shadow: 0 0 0 1000px #0F1428 inset !important;
+            box-shadow: 0 0 0 1000px #0F1428 inset !important;
+            background-color: #0F1428 !important;
+            color: #E0E0E0 !important;
+            caret-color: #E0E0E0;
+        }
+
+        input[type="tel"],
+        input[type="number"] {
+            color: #E0E0E0;
+            -webkit-text-fill-color: #E0E0E0;
+        }
+
+        input::placeholder,
+        select::placeholder,
+        textarea::placeholder {
+            color: #4a5070 !important;
+            -webkit-text-fill-color: #4a5070 !important;
+            opacity: 1;
         }
 
         input:focus, select:focus, textarea:focus {
@@ -879,7 +906,7 @@
                         </div>
                         <div class="form-group">
                             <label for="profilePhone">Phone Number</label>
-                            <input type="tel" id="profilePhone" placeholder="+1234567890">
+                            <input type="tel" id="profilePhone" placeholder="Enter your phone number">
                         </div>
                         <button type="submit" class="btn btn-primary btn-full">
                             <span>💾</span> Save Changes

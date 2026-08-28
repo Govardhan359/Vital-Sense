@@ -284,6 +284,11 @@
                 </div>
 
                 <div class="form-group">
+                    <label for="registerPhone">Phone Number</label>
+                    <input type="tel" id="registerPhone" name="phone" placeholder="+1234567890">
+                </div>
+
+                <div class="form-group">
                     <label for="registerPassword">Password</label>
                     <input type="password" id="registerPassword" name="password" required>
                 </div>
@@ -355,6 +360,7 @@
             const fullName = document.getElementById('registerFullName').value;
             const username = document.getElementById('registerUsername').value;
             const email = document.getElementById('registerEmail').value;
+            const phone = document.getElementById('registerPhone').value;
             const password = document.getElementById('registerPassword').value;
             const confirmPassword = document.getElementById('registerConfirmPassword').value;
             const loadingEl = document.getElementById('registerLoading');
@@ -371,7 +377,7 @@
                     method: 'POST',
                     credentials: 'include',      // <-- include credentials
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ fullName, username, email, password })
+                    body: JSON.stringify({ fullName, username, email, phone, password })
                 });
 
                 const data = await response.json();
