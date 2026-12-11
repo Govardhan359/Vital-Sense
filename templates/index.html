@@ -6,7 +6,7 @@
     <title>Vital Sense — Next-Gen Biometric Intelligence</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -30,7 +30,7 @@
         }
 
         body {
-            font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, sans-serif;
             background-color: var(--bg-base);
             min-height: 100vh;
             color: var(--text-main);
@@ -780,7 +780,55 @@
 
         /* Multilingual Voice Chat UI */
         #chatHistory, #chatInput {
-            font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        .ai-suggested-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .ai-chip {
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            background: rgba(15, 23, 42, 0.85);
+            color: #BAE6FD;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .ai-chip:hover {
+            border-color: rgba(0, 217, 255, 0.75);
+            background: rgba(3, 105, 161, 0.35);
+            color: #FFFFFF;
+        }
+        .ai-floating-btn {
+            position: fixed;
+            left: 24px;
+            bottom: 24px;
+            z-index: 950;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 18px;
+            border-radius: 999px;
+            border: 1px solid rgba(0, 217, 255, 0.45);
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(3, 105, 161, 0.92) 100%);
+            color: #F8FAFC;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 18px rgba(0, 217, 255, 0.2);
+            backdrop-filter: blur(12px);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .ai-floating-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.55), 0 0 24px rgba(0, 217, 255, 0.35);
+        }
+        @media (max-width: 640px) {
+            .ai-floating-btn { left: 14px; bottom: 14px; padding: 9px 14px; font-size: 12px; }
         }
         @keyframes vsPulseMic {
             0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55), 0 0 0 0 rgba(0, 217, 255, 0.35); }
@@ -1256,7 +1304,7 @@
                             <i data-lucide="sparkles" class="icon-md"></i>
                             <span>AI Health Diagnostics &amp; Wellness</span>
                         </h2>
-                        <p class="card-subtitle">Conversational intelligence powered by OpenAI</p>
+                        <p class="card-subtitle">Conversational healthcare &amp; multilingual voice assistant powered by Google Gemini</p>
                     </div>
                 </div>
                 <div id="wellnessContent"></div>
@@ -1563,6 +1611,12 @@
             </div>
         </div>
     </main>
+
+    <!-- Floating Quick-Launch Button for Unified Gemini AI & Voice Assistant -->
+    <button type="button" id="aiFloatingBtn" class="ai-floating-btn" onclick="navigateTo('wellness')" aria-label="Open Vital Sense AI Assistant">
+        <i data-lucide="sparkles" class="icon-sm" style="color:#00D9FF;"></i>
+        <span>AI Assistant</span>
+    </button>
 
     <!-- WebGL Three.js Wave Shader Background Script -->
     <script>
@@ -1975,38 +2029,29 @@
             }
         }
 
-        // Wellness Recommendations
+        // Wellness Recommendations & Unified Gemini AI Assistant
         function loadWellnessRecommendations() {
-            if (!userVitals || userVitals.length === 0) {
-                document.getElementById('wellnessContent').innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-state-icon">
-                            <i data-lucide="sparkles" class="icon-xl"></i>
-                        </div>
-                        <div class="empty-state-title">No Vitals Recorded Yet</div>
-                        <div class="empty-state-text">Log your baseline vitals to activate AI diagnostics</div>
-                    </div>
-                `;
-                refreshIcons();
-                return;
-            }
-
-            const latest = userVitals[userVitals.length - 1];
-            
             const chatHTML = `
-                <div style="background:rgba(10,14,26,0.8);border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.06);">
-                    <div id="chatHistory" style="max-height:300px; overflow:auto; padding:12px; background:rgba(6,9,18,0.9); border-radius:10px; margin-bottom:12px; color:#F1F5F9; border:1px solid rgba(255,255,255,0.05); font-size:13px; line-height:1.5;">
-                        <p style="color:#94A3B8; display:flex; align-items:center; gap:6px;">
-                            <i data-lucide="bot" class="icon-sm" style="color:#00D9FF;"></i>
-                            <span><strong>AI Companion:</strong> Hello! Ask me anything regarding your telemetry, sleep optimization, medication interactions, or stress reduction.</span>
+                <div style="background:rgba(10,14,26,0.85);border-radius:14px;padding:16px;border:1px solid rgba(255,255,255,0.08);">
+                    <div id="chatHistory" style="max-height:340px; min-height:140px; overflow:auto; padding:12px; background:rgba(6,9,18,0.92); border-radius:10px; margin-bottom:12px; color:#F1F5F9; border:1px solid rgba(255,255,255,0.06); font-size:13.5px; line-height:1.55; display:flex; flex-direction:column;">
+                        <p style="color:#CBD5E1; display:flex; align-items:flex-start; gap:8px; margin:0;">
+                            <i data-lucide="bot" class="icon-sm" style="color:#00D9FF; flex-shrink:0; margin-top:2px;"></i>
+                            <span><strong>AI Assistant:</strong> Hello! I'm your Vital Sense AI Assistant. I can help you understand general health information, appointments, medication reminders, and how to use Vital Sense. How can I help you today?</span>
                         </p>
                     </div>
+                    <div id="aiSuggestedChips" class="ai-suggested-chips" aria-label="Suggested questions">
+                        <button type="button" class="ai-chip" data-q="How do I book an appointment?">How do I book an appointment?</button>
+                        <button type="button" class="ai-chip" data-q="How do medication reminders work?">How do medication reminders work?</button>
+                        <button type="button" class="ai-chip" data-q="What is blood pressure?">What is blood pressure?</button>
+                        <button type="button" class="ai-chip" data-q="How can I prepare for a doctor's appointment?">How can I prepare for a doctor's appointment?</button>
+                    </div>
                     <div class="voice-toolbar">
-                        <select id="targetLang" aria-label="Select chat and voice language" style="background:rgba(15,23,42,0.9);color:#F1F5F9;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);font-size:12px;">
-                            <option value="">Auto (Match Input Language)</option>
+                        <select id="targetLang" aria-label="Select chat and voice language" style="background:rgba(15,23,42,0.92);color:#F1F5F9;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);font-size:12px;">
+                            <option value="auto">Auto (Match Input Language)</option>
                             <option value="en">English</option>
                             <option value="te">తెలుగు (Telugu)</option>
                             <option value="hi">हिन्दी (Hindi)</option>
+                            <option value="ta">தமிழ் (Tamil)</option>
                         </select>
                         <button type="button" id="clearChat" class="metal-btn" aria-label="Clear chat history">
                             <i data-lucide="rotate-ccw" class="icon-xs"></i>
@@ -2021,7 +2066,7 @@
                             <span>Stop</span>
                         </button>
                     </div>
-                    <textarea id="chatInput" rows="3" placeholder="Ask about biometric readings, nutrition, or wellness..." aria-label="Wellness question input"></textarea>
+                    <textarea id="chatInput" rows="3" maxlength="2000" placeholder="Type or speak in English, తెలుగు, हिन्दी, தமிழ், or mixed Tanglish..." aria-label="Healthcare assistant message input"></textarea>
                     <div class="voice-action-bar">
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                             <button type="button" id="voiceMicBtn" class="voice-mic-btn" aria-label="Start voice input" aria-pressed="false">
@@ -2030,13 +2075,13 @@
                             </button>
                             <span id="voiceStatusLabel" style="font-size:12px; color:#94A3B8;" aria-live="polite"></span>
                         </div>
-                        <button type="button" id="sendChat" class="liquid-btn" aria-label="Send wellness query">
+                        <button type="button" id="sendChat" class="liquid-btn" aria-label="Send query">
                             <span>Send Query</span>
                             <i data-lucide="send" class="icon-sm"></i>
                         </button>
                     </div>
                     <div id="voicePrivacyNote" style="font-size:11px; color:#94A3B8; margin-top:8px;">
-                        Voice input uses your microphone. Audio is processed to produce text and is not stored. Microphone access requires HTTPS or localhost.
+                        Non-diagnostic general health info only (never replaces a doctor). Voice audio is processed in memory to transcribe speech and is not stored. Microphone access requires HTTPS or localhost.
                     </div>
                     <div id="voiceToast" class="voice-toast" role="status" aria-live="polite"></div>
                 </div>
@@ -2045,7 +2090,16 @@
             document.getElementById('wellnessContent').innerHTML = chatHTML;
             if (typeof initWellnessChat === 'function') initWellnessChat();
 
-            const diet = generateDietRecommendations(latest);
+            if (!userVitals || userVitals.length === 0) {
+                const emptyTip = '<div class="empty-state" style="padding:18px;"><div class="empty-state-text">Log baseline vitals on Dashboard to unlock tailored lifestyle tips.</div></div>';
+                document.getElementById('dietRecommendations').innerHTML = emptyTip;
+                document.getElementById('exerciseRecommendations').innerHTML = emptyTip;
+                document.getElementById('lifestyleRecommendations').innerHTML = emptyTip;
+                refreshIcons();
+                return;
+            }
+
+            const latest = userVitals[userVitals.length - 1];
             document.getElementById('dietRecommendations').innerHTML = diet.map(tip => `
                 <div class="tip-card">
                     <div class="tip-icon-wrap">
@@ -2417,6 +2471,6 @@
     </script>
     <script src="/static/sos.js?v=4"></script>
     <script src="/static/medication_reminders.js?v=1"></script>
-    <script src="/static/wellness_chat.js?v=2"></script>
+    <script src="/static/wellness_chat.js?v=4"></script>
 </body>
 </html>

@@ -1856,15 +1856,42 @@ def ai_chat():
             messages.append({ 'role': 'system', 'content': f'Personalization context: {user_context}' })
         messages.append({ 'role': 'user', 'content': message })
 
-        # Call OpenAI using the v1 `OpenAI` client
+        # Call OpenAI using the v1 `OpenAI` client with automatic fallback away from deprecated models
         import traceback
         try:
-            resp = active_client.chat.completions.create(
-                model=os.getenv('OPENAI_MODEL', 'gpt-3.5-turbo'),
-                messages=messages,
-                max_tokens=500,
-                temperature=0.7
-            )
+            primary_model = (os.getenv('OPENAI_MODEL') or 'gpt-4o-mini').strip() or 'gpt-4o-mini'
+            candidate_models = []
+            for m in (primary_model, 'gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4o'):
+                if m and m not in candidate_models:
+                    candidate_models.append(m)
+
+            resp = None
+            last_not_found = None
+            for idx, model_name in enumerate(candidate_models):
+                try:
+                    resp = active_client.chat.completions.create(
+                        model=model_name,
+                        messages=messages,
+                        max_tokens=500,
+                        temperature=0.7
+                    )
+                    break
+                except Exception as model_err:
+                    err_str = str(model_err).lower()
+                    is_missing_model = (
+                        model_err.__class__.__name__ == 'NotFoundError'
+                        or getattr(model_err, 'status_code', None) == 404
+                        or 'deprecated' in err_str
+                        or 'model_not_found' in err_str
+                    )
+                    if is_missing_model and idx < len(candidate_models) - 1:
+                        last_not_found = model_err
+                        print(f"⚠️ Model {model_name} unavailable/deprecated; trying next fallback model...")
+                        continue
+                    raise
+
+            if resp is None and last_not_found is not None:
+                raise last_not_found
 
             reply = ''
             if resp and getattr(resp, 'choices', None):
@@ -1895,9 +1922,17 @@ def ai_chat():
             err_type = e.__class__.__name__
             err_msg = str(e)
             err_msg = re.sub(r"(sk-[A-Za-z0-9\-_]+|gsk_[A-Za-z0-9\-_]+)", "<REDACTED_API_KEY>", err_msg)
-            # Provide a concise, user-friendly guidance message without secrets
-            guidance = "OpenAI authentication failed. Ensure a valid OPENAI_API_KEY is set in your .env and restart the app."
-            return jsonify({'error': 'AI chat failed to generate a response', 'detail': f"{err_type}: {err_msg}", 'guidance': guidance}), 500
+            status_code = getattr(e, 'status_code', None) or 500
+            if status_code == 401 or 'authentication' in err_type.lower():
+                guidance = "OpenAI authentication failed. Ensure a valid OPENAI_API_KEY is set in your .env and restart the app."
+                http_status = 401
+            elif status_code == 429 or 'ratelimit' in err_type.lower() or 'credit' in err_msg.lower() or 'quota' in err_msg.lower():
+                guidance = "OpenAI API credits/quota exhausted (no credits remaining). Add billing credits at platform.openai.com/settings/organization/billing/ to enable live AI responses."
+                http_status = 429
+            else:
+                guidance = f"AI chat failed ({err_type}). Check your OPENAI_MODEL and OpenAI account status."
+                http_status = 500
+            return jsonify({'error': 'AI chat failed to generate a response', 'detail': f"{err_type}: {err_msg}", 'guidance': guidance}), http_status
     except Exception as e:
         print(f"❌ ai_chat error: {e}")
         return jsonify({'error': 'AI chat failed to generate a response'}), 500
@@ -1984,6 +2019,7 @@ from appointments import appointments_bp; app.register_blueprint(appointments_bp
 from staff import staff_bp; app.register_blueprint(staff_bp)
 from medication_reminders import medication_reminders_bp; app.register_blueprint(medication_reminders_bp)
 from voice import voice_bp; app.register_blueprint(voice_bp)
+from gemini_assistant import gemini_ai_bp; app.register_blueprint(gemini_ai_bp)
 
 if __name__ == '__main__':
     with app.app_context():

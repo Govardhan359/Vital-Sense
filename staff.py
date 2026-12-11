@@ -70,6 +70,7 @@ PATIENT_ONLY_API_PREFIXES = (
     '/api/medications',
     '/api/medication-reminders',
     '/api/emergency-contacts',
+    '/api/ai/',
     '/api/profile',
     '/api/notifications/settings',
     '/api/export/pdf',

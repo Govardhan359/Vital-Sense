@@ -1,11 +1,11 @@
 /**
- * Multilingual Wellness AI Chatbot + Voice Input (Web Speech / Whisper) & Voice Output (speechSynthesis / OpenAI TTS)
+ * Unified Vital Sense Gemini AI Chatbot + Multilingual Voice Assistant
+ * Languages: Auto, English (en-IN), Telugu (te-IN), Hindi (hi-IN), Tamil (ta-IN)
  */
 (function () {
     'use strict';
 
-    const AUTO_READ_SESSION_KEY = 'vs_voice_auto_read';
-    const PRIVACY_SEEN_KEY = 'vs_voice_privacy_seen';
+    const AUTO_READ_SESSION_KEY = 'vs_ai_voice_auto_read';
     const MAX_LISTEN_MS = 60000;
 
     let activeRecognition = null;
@@ -14,27 +14,32 @@
     let activeTimer = null;
     let recordingChunks = [];
     let micState = 'idle'; // 'idle' | 'listening' | 'processing'
+    let speechCancelled = false;
+    let speechPaused = false;
+    let activeSpeechBubble = null;
     let currentAudio = null;
     let currentAudioUrl = null;
-    let speechCancelled = false;
     let lastInputWasVoice = false;
+    let chatBusy = false;
+    let autoSpokenKeys = new Set();
 
     const LANG_TO_BCP47 = {
         en: 'en-IN',
         te: 'te-IN',
         hi: 'hi-IN',
+        ta: 'ta-IN',
     };
 
     function showVoiceToast(message, isError = true) {
         const toast = document.getElementById('voiceToast');
         if (!toast) return;
         toast.textContent = message;
-        toast.style.background = isError ? 'rgba(127, 29, 29, 0.85)' : 'rgba(6, 78, 59, 0.85)';
+        toast.style.background = isError ? 'rgba(127, 29, 29, 0.88)' : 'rgba(6, 78, 59, 0.88)';
         toast.style.border = isError ? '1px solid rgba(248, 113, 113, 0.5)' : '1px solid rgba(52, 211, 153, 0.5)';
         toast.style.color = isError ? '#FECACA' : '#A7F3D0';
         toast.classList.add('show');
         clearTimeout(toast._hideTimer);
-        toast._hideTimer = setTimeout(() => toast.classList.remove('show'), 5500);
+        toast._hideTimer = setTimeout(() => toast.classList.remove('show'), 6000);
     }
 
     function setMicUiState(nextState, statusText = '') {
@@ -48,14 +53,14 @@
                 btn.classList.add('listening');
                 btn.disabled = false;
                 btn.setAttribute('aria-pressed', 'true');
-                btn.setAttribute('aria-label', 'Stop voice input');
+                btn.setAttribute('aria-label', 'Stop voice recording');
                 if (label) label.textContent = 'Listening... (Tap to Stop)';
             } else if (nextState === 'processing') {
                 btn.classList.add('processing');
                 btn.disabled = true;
                 btn.setAttribute('aria-pressed', 'false');
-                btn.setAttribute('aria-label', 'Processing voice audio');
-                if (label) label.textContent = 'Processing...';
+                btn.setAttribute('aria-label', 'Transcribing voice input');
+                if (label) label.textContent = 'Transcribing...';
             } else {
                 btn.disabled = false;
                 btn.setAttribute('aria-pressed', 'false');
@@ -63,15 +68,26 @@
                 if (label) label.textContent = 'Voice Input';
             }
         }
-        if (statusEl) {
-            statusEl.textContent = statusText;
-        }
+        if (statusEl) statusEl.textContent = statusText;
     }
 
     function setStopButtonVisible(visible) {
         const stopBtn = document.getElementById('voiceStopBtn');
-        if (stopBtn) {
-            stopBtn.style.display = visible ? 'inline-flex' : 'none';
+        if (stopBtn) stopBtn.style.display = visible ? 'inline-flex' : 'none';
+    }
+
+    function updateBubbleSpeakerLabel(btn, mode) {
+        if (!btn) return;
+        const span = btn.querySelector('span');
+        if (mode === 'playing') {
+            if (span) span.textContent = 'Pause';
+            btn.setAttribute('aria-label', 'Pause audio reply');
+        } else if (mode === 'paused') {
+            if (span) span.textContent = 'Resume';
+            btn.setAttribute('aria-label', 'Resume audio reply');
+        } else {
+            if (span) span.textContent = 'Listen';
+            btn.setAttribute('aria-label', 'Listen to AI reply');
         }
     }
 
@@ -105,14 +121,17 @@
             } catch (_) {}
         } else {
             cleanupMediaTracks();
-            if (micState === 'listening') {
-                setMicUiState('idle', '');
-            }
+            if (micState === 'listening') setMicUiState('idle', '');
         }
     }
 
     function stopSpeakingOnly() {
         speechCancelled = true;
+        speechPaused = false;
+        if (activeSpeechBubble) {
+            updateBubbleSpeakerLabel(activeSpeechBubble, 'idle');
+            activeSpeechBubble = null;
+        }
         if (window.speechSynthesis) {
             try {
                 window.speechSynthesis.cancel();
@@ -146,11 +165,12 @@
         const s = text || '';
         if (/[\u0C00-\u0C7F]/.test(s)) return 'te';
         if (/[\u0900-\u097F]/.test(s)) return 'hi';
+        if (/[\u0B80-\u0BFF]/.test(s)) return 'ta';
         return 'en';
     }
 
     function resolveSpeechLanguageCode(text, selectedLang) {
-        if (selectedLang === 'en' || selectedLang === 'te' || selectedLang === 'hi') {
+        if (selectedLang === 'en' || selectedLang === 'te' || selectedLang === 'hi' || selectedLang === 'ta') {
             return selectedLang;
         }
         return detectScriptLanguage(text);
@@ -158,21 +178,16 @@
 
     function cleanTextForSpeech(rawText) {
         let s = String(rawText || '');
-        // Remove fenced code blocks and inline code backticks
         s = s.replace(/```[\s\S]*?```/g, ' ');
         s = s.replace(/`([^`]*)`/g, '$1');
-        // Replace markdown links [text](url) with text and strip bare URLs
         s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1');
         s = s.replace(/https?:\/\/\S+/g, ' ');
-        // Strip markdown headings, emphasis, bullets, blockquotes
         s = s.replace(/^#{1,6}\s*/gm, '');
         s = s.replace(/[*_~>]+/g, ' ');
         s = s.replace(/^\s*[-+•]\s+/gm, ' ');
-        // Strip emojis / pictographs
         try {
             s = s.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '');
         } catch (_) {
-            // Fallback for older regex engines
             s = s.replace(/[\uD83C-\uDBFF\uDC00-\uDFFF]+/g, '');
         }
         return s.replace(/\s+/g, ' ').trim();
@@ -243,55 +258,50 @@
         const targetBcp = (LANG_TO_BCP47[langPrefix] || 'en-IN').toLowerCase();
         const exact = voices.find((v) => (v.lang || '').toLowerCase() === targetBcp);
         if (exact) return exact;
-        const prefixMatch = voices.find((v) => {
+        return voices.find((v) => {
             const l = (v.lang || '').toLowerCase();
             return l === langPrefix || l.startsWith(langPrefix + '-') || l.startsWith(langPrefix + '_');
-        });
-        return prefixMatch || null;
+        }) || null;
     }
 
-    async function speakViaServerFallback(cleanedText, langPrefix) {
-        const truncated = cleanedText.slice(0, 1000);
-        try {
-            setStopButtonVisible(true);
-            const resp = await fetch('/api/voice/speak', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text: truncated, language: langPrefix }),
-            });
-            if (!resp.ok) {
-                setStopButtonVisible(false);
-                showVoiceToast("Voice output isn't available for this language on your device.", true);
-                return false;
+    async function speakReplyText(rawText, triggerBtn = null) {
+        // Play/Pause toggle when clicking the currently playing bubble button
+        if (triggerBtn && activeSpeechBubble === triggerBtn) {
+            if (currentAudio) {
+                if (currentAudio.paused) {
+                    speechPaused = false;
+                    updateBubbleSpeakerLabel(triggerBtn, 'playing');
+                    await currentAudio.play().catch(() => {});
+                } else {
+                    speechPaused = true;
+                    updateBubbleSpeakerLabel(triggerBtn, 'paused');
+                    currentAudio.pause();
+                }
+                return;
             }
-            const blob = await resp.blob();
-            if (speechCancelled) return false;
-            currentAudioUrl = URL.createObjectURL(blob);
-            currentAudio = new Audio(currentAudioUrl);
-            currentAudio.onended = () => stopSpeakingOnly();
-            currentAudio.onerror = () => {
-                stopSpeakingOnly();
-                showVoiceToast("Voice output isn't available for this language on your device.", true);
-            };
-            await currentAudio.play();
-            return true;
-        } catch (_) {
-            stopSpeakingOnly();
-            showVoiceToast("Voice output isn't available for this language on your device.", true);
-            return false;
+            if (window.speechSynthesis && window.speechSynthesis.speaking) {
+                if (window.speechSynthesis.paused || speechPaused) {
+                    speechPaused = false;
+                    updateBubbleSpeakerLabel(triggerBtn, 'playing');
+                    window.speechSynthesis.resume();
+                } else {
+                    speechPaused = true;
+                    updateBubbleSpeakerLabel(triggerBtn, 'paused');
+                    window.speechSynthesis.pause();
+                }
+                return;
+            }
         }
-    }
 
-    async function speakReplyText(rawText) {
         stopSpeakingOnly();
         speechCancelled = false;
+        speechPaused = false;
 
         const cleaned = cleanTextForSpeech(rawText);
         if (!cleaned) return;
 
         const targetLangEl = document.getElementById('targetLang');
-        const selectedLang = targetLangEl ? targetLangEl.value : '';
+        const selectedLang = targetLangEl ? targetLangEl.value : 'auto';
         const langPrefix = resolveSpeechLanguageCode(cleaned, selectedLang);
         const targetBcp = LANG_TO_BCP47[langPrefix] || 'en-IN';
 
@@ -302,12 +312,14 @@
             if (matchedVoice) {
                 const chunks = splitIntoSpeechChunks(cleaned, 175);
                 if (!chunks.length) return;
+                activeSpeechBubble = triggerBtn;
+                updateBubbleSpeakerLabel(triggerBtn, 'playing');
                 setStopButtonVisible(true);
                 let idx = 0;
 
-                const speakNextChunk = () => {
+                const speakNext = () => {
                     if (speechCancelled || idx >= chunks.length) {
-                        if (!speechCancelled) setStopButtonVisible(false);
+                        if (!speechCancelled) stopSpeakingOnly();
                         return;
                     }
                     const utter = new SpeechSynthesisUtterance(chunks[idx]);
@@ -316,25 +328,50 @@
                     utter.rate = 0.98;
                     utter.onend = () => {
                         idx += 1;
-                        speakNextChunk();
+                        speakNext();
                     };
-                    utter.onerror = async () => {
-                        if (!speechCancelled) {
-                            stopSpeakingOnly();
-                            speechCancelled = false;
-                            await speakViaServerFallback(cleaned, langPrefix);
-                        }
+                    utter.onerror = () => {
+                        stopSpeakingOnly();
+                        showVoiceToast("Voice output isn't available for this language on your browser.", true);
                     };
                     window.speechSynthesis.speak(utter);
                 };
 
-                speakNextChunk();
+                speakNext();
                 return;
             }
         }
 
-        // Browser lacked a voice for this language (e.g. Telugu) -> OpenAI tts-1 fallback
-        await speakViaServerFallback(cleaned, langPrefix);
+        // Optional server TTS fallback if configured & funded (OpenAI tts-1)
+        try {
+            activeSpeechBubble = triggerBtn;
+            updateBubbleSpeakerLabel(triggerBtn, 'playing');
+            setStopButtonVisible(true);
+            const resp = await fetch('/api/voice/speak', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: cleaned.slice(0, 1000), language: langPrefix }),
+            });
+            if (!resp.ok) {
+                stopSpeakingOnly();
+                showVoiceToast("No spoken voice is installed on your device for this language — text reply is shown above.", true);
+                return;
+            }
+            const blob = await resp.blob();
+            if (speechCancelled) return;
+            currentAudioUrl = URL.createObjectURL(blob);
+            currentAudio = new Audio(currentAudioUrl);
+            currentAudio.onended = () => stopSpeakingOnly();
+            currentAudio.onerror = () => {
+                stopSpeakingOnly();
+                showVoiceToast("Voice output isn't available for this language on your device.", true);
+            };
+            await currentAudio.play();
+        } catch (_) {
+            stopSpeakingOnly();
+            showVoiceToast("Voice output isn't available for this language on your device.", true);
+        }
     }
 
     function getSupportedRecorderMime() {
@@ -350,8 +387,8 @@
         return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
     }
 
-    async function transcribeWithServer(audioBlob, langHint) {
-        setMicUiState('processing', 'Transcribing audio...');
+    async function transcribeWithGeminiServer(audioBlob, langHint) {
+        setMicUiState('processing', 'Transcribing audio with Gemini...');
         const ext = audioBlob.type.includes('mp4')
             ? 'mp4'
             : audioBlob.type.includes('ogg')
@@ -359,17 +396,17 @@
                 : 'webm';
         const formData = new FormData();
         formData.append('audio', audioBlob, `recording.${ext}`);
-        if (langHint) formData.append('language', langHint);
+        formData.append('language', langHint || 'auto');
 
         try {
-            const resp = await fetch('/api/voice/transcribe', {
+            const resp = await fetch('/api/ai/voice/transcribe', {
                 method: 'POST',
                 credentials: 'include',
                 body: formData,
             });
             const data = await resp.json();
-            if (!resp.ok) {
-                showVoiceToast((data && data.message) || 'Voice transcription failed.', true);
+            if (!resp.ok || !data.success) {
+                showVoiceToast((data && data.error) || 'Voice transcription failed.', true);
                 return;
             }
             const transcript = (data && data.text ? data.text : '').trim();
@@ -385,7 +422,7 @@
                 lastInputWasVoice = true;
             }
         } catch (_) {
-            showVoiceToast('No internet connection or server unreachable during transcription.', true);
+            showVoiceToast('Network error while transcribing voice input.', true);
         } finally {
             setMicUiState('idle', '');
         }
@@ -393,7 +430,7 @@
 
     async function startMediaRecorderCapture(langHint) {
         if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof MediaRecorder === 'undefined') {
-            showVoiceToast('Voice recording is not supported in this browser (HTTPS or localhost required).', true);
+            showVoiceToast('Microphone capture is unsupported in this browser (HTTPS or localhost required).', true);
             setMicUiState('idle', '');
             return;
         }
@@ -401,8 +438,8 @@
             activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         } catch (err) {
             const msg = (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError'))
-                ? 'Microphone permission denied. Please allow microphone access in browser settings.'
-                : 'Could not access microphone on this device.';
+                ? 'Microphone permission denied. Enable microphone permission in your browser settings.'
+                : 'Unable to access microphone device.';
             showVoiceToast(msg, true);
             setMicUiState('idle', '');
             return;
@@ -422,9 +459,7 @@
         }
 
         activeMediaRecorder.ondataavailable = (evt) => {
-            if (evt.data && evt.data.size > 0) {
-                recordingChunks.push(evt.data);
-            }
+            if (evt.data && evt.data.size > 0) recordingChunks.push(evt.data);
         };
 
         activeMediaRecorder.onstop = async () => {
@@ -440,38 +475,32 @@
                 return;
             }
             const blob = new Blob(chunks, { type: recMime });
-            await transcribeWithServer(blob, langHint);
+            await transcribeWithGeminiServer(blob, langHint);
         };
 
         activeMediaRecorder.start();
-        setMicUiState('listening', 'Listening...');
-        activeTimer = setTimeout(() => {
-            stopListeningOnly();
-        }, MAX_LISTEN_MS);
+        setMicUiState('listening', 'Recording voice...');
+        activeTimer = setTimeout(() => stopListeningOnly(), MAX_LISTEN_MS);
     }
 
     function startBrowserSpeechRecognition(selectedLang) {
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRec) {
-            return false;
-        }
+        if (!SpeechRec || !LANG_TO_BCP47[selectedLang]) return false;
 
         const chatInput = document.getElementById('chatInput');
         const baseText = chatInput ? chatInput.value.trim() : '';
         let committedText = '';
         let hadResult = false;
-        let fellBackToWhisper = false;
+        let fellBack = false;
 
         const rec = new SpeechRec();
         activeRecognition = rec;
-        rec.lang = LANG_TO_BCP47[selectedLang] || 'en-IN';
+        rec.lang = LANG_TO_BCP47[selectedLang];
         rec.interimResults = true;
         rec.continuous = true;
 
         setMicUiState('listening', `Listening (${rec.lang})...`);
-        activeTimer = setTimeout(() => {
-            stopListeningOnly();
-        }, MAX_LISTEN_MS);
+        activeTimer = setTimeout(() => stopListeningOnly(), MAX_LISTEN_MS);
 
         rec.onresult = (event) => {
             let interim = '';
@@ -486,9 +515,8 @@
             }
             committedText = finals;
             hadResult = Boolean((committedText || interim).trim());
-            const combined = [baseText, committedText, interim].filter(Boolean).join(' ').trim();
             if (chatInput) {
-                chatInput.value = combined;
+                chatInput.value = [baseText, committedText, interim].filter(Boolean).join(' ').trim();
             }
             if (hadResult) lastInputWasVoice = true;
         };
@@ -500,8 +528,8 @@
                 clearTimeout(activeTimer);
                 activeTimer = null;
             }
-            if (errCode === 'language-not-supported') {
-                fellBackToWhisper = true;
+            if (errCode === 'language-not-supported' || errCode === 'network') {
+                fellBack = true;
                 await startMediaRecorderCapture(selectedLang);
                 return;
             }
@@ -509,8 +537,6 @@
                 showVoiceToast('Microphone permission denied. Please allow microphone access.', true);
             } else if (errCode === 'no-speech') {
                 showVoiceToast('No speech detected. Please speak into your microphone.', true);
-            } else if (errCode === 'network') {
-                showVoiceToast('No internet connection for speech recognition.', true);
             } else if (errCode === 'audio-capture') {
                 showVoiceToast('No microphone device found.', true);
             } else if (errCode !== 'aborted') {
@@ -525,7 +551,7 @@
                 clearTimeout(activeTimer);
                 activeTimer = null;
             }
-            if (!fellBackToWhisper) {
+            if (!fellBack) {
                 setMicUiState('idle', '');
                 if (hadResult && chatInput) chatInput.focus();
             }
@@ -545,36 +571,28 @@
     }
 
     async function handleMicClick() {
-        const privacyEl = document.getElementById('voicePrivacyNote');
-        if (privacyEl) {
-            privacyEl.style.display = 'block';
-            try { localStorage.setItem(PRIVACY_SEEN_KEY, '1'); } catch (_) {}
-        }
-
         if (micState === 'processing') return;
         if (micState === 'listening') {
             stopListeningOnly();
             return;
         }
 
-        // Cancel active speech playback before opening microphone
         stopSpeakingOnly();
-
         const targetLangEl = document.getElementById('targetLang');
-        const selectedLang = targetLangEl ? targetLangEl.value : '';
+        const selectedLang = (targetLangEl ? targetLangEl.value : 'auto') || 'auto';
 
-        // Auto mode or unsupported Web Speech API -> MediaRecorder + OpenAI Whisper
-        if (!selectedLang) {
-            await startMediaRecorderCapture('');
+        // Auto mode or unsupported Web Speech API -> MediaRecorder + Gemini multimodal transcription
+        if (selectedLang === 'auto') {
+            await startMediaRecorderCapture('auto');
             return;
         }
-        const startedBrowser = startBrowserSpeechRecognition(selectedLang);
-        if (!startedBrowser) {
+        const started = startBrowserSpeechRecognition(selectedLang);
+        if (!started) {
             await startMediaRecorderCapture(selectedLang);
         }
     }
 
-    window.initWellnessChat = function initWellnessChat() {
+    window.initWellnessChat = async function initWellnessChat() {
         try {
             const chatInput = document.getElementById('chatInput');
             const sendBtn = document.getElementById('sendChat');
@@ -584,7 +602,6 @@
             const micBtn = document.getElementById('voiceMicBtn');
             const autoReadChk = document.getElementById('voiceAutoRead');
             const stopBtn = document.getElementById('voiceStopBtn');
-            const privacyEl = document.getElementById('voicePrivacyNote');
 
             if (!chatInput || !sendBtn || !historyEl) return false;
             if (sendBtn.getAttribute('data-voice-bound') === '1') return true;
@@ -602,19 +619,22 @@
                 });
             }
 
-            if (privacyEl) {
-                try {
-                    if (localStorage.getItem(PRIVACY_SEEN_KEY) === '1') {
-                        privacyEl.style.opacity = '0.72';
-                    }
-                } catch (_) {}
+            function renderWelcome(welcomeText) {
+                historyEl.innerHTML = '';
+                const p = document.createElement('p');
+                p.style.cssText = 'color:#CBD5E1; display:flex; align-items:flex-start; gap:8px; margin:0;';
+                const msg = welcomeText || "Hello! I'm your Vital Sense AI Assistant. I can help you understand general health information, appointments, medication reminders, and how to use Vital Sense. How can I help you today?";
+                p.innerHTML = '<i data-lucide="bot" class="icon-sm" style="color:#00D9FF; flex-shrink:0; margin-top:2px;"></i><span><strong>AI Assistant:</strong> </span>';
+                p.querySelector('span').appendChild(document.createTextNode(msg));
+                historyEl.appendChild(p);
+                if (typeof window.refreshIcons === 'function') window.refreshIcons();
             }
 
             function appendMessage(role, text, options = {}) {
                 const wrapper = document.createElement('div');
                 wrapper.style.margin = '8px 0';
-                wrapper.style.padding = '10px 12px';
-                wrapper.style.borderRadius = '8px';
+                wrapper.style.padding = '10px 13px';
+                wrapper.style.borderRadius = '10px';
                 wrapper.style.maxWidth = '92%';
                 wrapper.style.whiteSpace = 'pre-wrap';
 
@@ -627,17 +647,45 @@
                     wrapper.style.alignSelf = 'flex-end';
                     wrapper.style.color = '#E0F7FF';
                     wrapper.style.marginLeft = 'auto';
+                    wrapper.style.border = '1px solid rgba(56, 189, 248, 0.2)';
                 } else {
-                    wrapper.style.background = '#081424';
-                    wrapper.style.color = '#E0E0E0';
+                    wrapper.style.background = options.isError ? 'rgba(127, 29, 29, 0.35)' : '#081424';
+                    wrapper.style.color = options.isError ? '#FECACA' : '#E2E8F0';
+                    wrapper.style.border = options.isError ? '1px solid rgba(248, 113, 113, 0.35)' : '1px solid rgba(255, 255, 255, 0.06)';
+
+                    const actionsRow = document.createElement('div');
+                    actionsRow.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; align-items:center;';
+
                     if (options.withSpeaker) {
                         const spkBtn = document.createElement('button');
                         spkBtn.type = 'button';
                         spkBtn.className = 'voice-speaker-btn';
                         spkBtn.setAttribute('aria-label', 'Listen to AI reply');
                         spkBtn.innerHTML = '<i data-lucide="volume-2" class="icon-xs"></i><span>Listen</span>';
-                        spkBtn.addEventListener('click', () => speakReplyText(text));
-                        wrapper.appendChild(spkBtn);
+                        spkBtn.addEventListener('click', () => speakReplyText(text, spkBtn));
+                        actionsRow.appendChild(spkBtn);
+
+                        if (options.autoSpeak && options.replyKey && !autoSpokenKeys.has(options.replyKey)) {
+                            autoSpokenKeys.add(options.replyKey);
+                            speakReplyText(text, spkBtn);
+                        }
+                    }
+
+                    if (options.retryMessage !== undefined) {
+                        const retryBtn = document.createElement('button');
+                        retryBtn.type = 'button';
+                        retryBtn.className = 'voice-speaker-btn';
+                        retryBtn.setAttribute('aria-label', 'Retry message');
+                        retryBtn.innerHTML = '<i data-lucide="refresh-cw" class="icon-xs"></i><span>Retry</span>';
+                        retryBtn.addEventListener('click', () => {
+                            if (wrapper.parentNode === historyEl) historyEl.removeChild(wrapper);
+                            sendMessage(options.retryMessage, options.retryViaVoice);
+                        });
+                        actionsRow.appendChild(retryBtn);
+                    }
+
+                    if (actionsRow.childElementCount > 0) {
+                        wrapper.appendChild(actionsRow);
                     }
                 }
 
@@ -647,24 +695,33 @@
                 return wrapper;
             }
 
-            async function sendMessage() {
-                const text = chatInput.value.trim();
+            async function sendMessage(overrideText = null, overrideVoice = null) {
+                if (chatBusy) return;
+                const raw = overrideText !== null ? overrideText : chatInput.value;
+                const text = String(raw || '').trim();
                 if (!text) return;
+
                 if (micState === 'listening') stopListeningOnly();
 
-                const usedVoice = lastInputWasVoice;
-                lastInputWasVoice = false;
+                const usedVoice = overrideVoice !== null ? Boolean(overrideVoice) : lastInputWasVoice;
+                if (overrideText === null) {
+                    lastInputWasVoice = false;
+                    chatInput.value = '';
+                    appendMessage('user', text);
+                }
 
-                appendMessage('user', text);
-                chatInput.value = '';
+                const payload = {
+                    message: text,
+                    language: (targetLangEl ? targetLangEl.value : 'auto') || 'auto',
+                    via_voice: usedVoice,
+                };
 
-                const payload = { message: text, via_voice: usedVoice };
-                const lang = targetLangEl ? targetLangEl.value : '';
-                if (lang) payload.target_lang = lang;
+                chatBusy = true;
+                sendBtn.disabled = true;
+                const thinkingNode = appendMessage('assistant', 'Thinking...');
 
-                const thinkingNode = appendMessage('assistant', '…thinking…');
                 try {
-                    const resp = await fetch('/api/chat', {
+                    const resp = await fetch('/api/ai/chat', {
                         method: 'POST',
                         credentials: 'include',
                         headers: { 'Content-Type': 'application/json' },
@@ -675,23 +732,59 @@
                         historyEl.removeChild(thinkingNode);
                     }
 
-                    if (resp.ok && data && data.reply) {
-                        appendMessage('assistant', data.reply, { withSpeaker: true });
-                        if (autoReadChk && autoReadChk.checked) {
-                            speakReplyText(data.reply);
-                        }
+                    if (resp.ok && data && data.success && data.reply) {
+                        const replyKey = `${Date.now()}:${data.history_length || ''}`;
+                        appendMessage('assistant', data.reply, {
+                            withSpeaker: true,
+                            autoSpeak: Boolean(autoReadChk && autoReadChk.checked),
+                            replyKey,
+                        });
                     } else {
-                        appendMessage('assistant', (data && data.error) || 'Failed to get a response from the assistant.');
+                        appendMessage('assistant', (data && data.error) || 'Could not generate a response.', {
+                            isError: true,
+                            retryMessage: text,
+                            retryViaVoice: usedVoice,
+                        });
                     }
-                } catch (err) {
+                } catch (_) {
                     if (thinkingNode && thinkingNode.parentNode === historyEl) {
                         historyEl.removeChild(thinkingNode);
                     }
-                    appendMessage('assistant', 'Network error: ' + (err.message || err));
+                    appendMessage('assistant', 'Network error contacting Vital Sense AI. Check your connection and retry.', {
+                        isError: true,
+                        retryMessage: text,
+                        retryViaVoice: usedVoice,
+                    });
+                } finally {
+                    chatBusy = false;
+                    sendBtn.disabled = false;
                 }
             }
 
-            sendBtn.addEventListener('click', sendMessage);
+            // Load server config + restore current user's isolated session history
+            try {
+                const cfgResp = await fetch('/api/ai/chat/config', { credentials: 'include' });
+                if (cfgResp.ok) {
+                    const cfg = await cfgResp.json();
+                    if (cfg && cfg.welcome_message) {
+                        renderWelcome(cfg.welcome_message);
+                    }
+                    if (cfg && !cfg.configured) {
+                        showVoiceToast('Gemini API key (GEMINI_API_KEY) is not configured on the server.', true);
+                    }
+                    if (cfg && Array.isArray(cfg.history) && cfg.history.length > 0) {
+                        cfg.history.forEach((turn) => {
+                            appendMessage(
+                                turn.role === 'model' ? 'assistant' : 'user',
+                                turn.text,
+                                { withSpeaker: turn.role === 'model' }
+                            );
+                        });
+                    }
+                }
+            } catch (_) {}
+
+            sendBtn.addEventListener('click', () => sendMessage());
             chatInput.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -702,18 +795,30 @@
                 if (!chatInput.value.trim()) lastInputWasVoice = false;
             });
 
+            document.querySelectorAll('#aiSuggestedChips .ai-chip').forEach((chip) => {
+                chip.addEventListener('click', () => {
+                    const q = chip.getAttribute('data-q') || chip.textContent || '';
+                    if (!q.trim()) return;
+                    chatInput.value = q.trim();
+                    sendMessage();
+                });
+            });
+
             if (clearBtn) {
-                clearBtn.addEventListener('click', () => {
+                clearBtn.addEventListener('click', async () => {
+                    if (!confirm('Clear your current AI conversation history?')) return;
                     window.stopWellnessVoice();
-                    historyEl.innerHTML = 'Start a conversation about wellness...';
+                    autoSpokenKeys.clear();
+                    try {
+                        await fetch('/api/ai/chat/clear', { method: 'POST', credentials: 'include' });
+                    } catch (_) {}
+                    renderWelcome();
+                    showVoiceToast('Conversation history cleared.', false);
                 });
             }
-            if (micBtn) {
-                micBtn.addEventListener('click', handleMicClick);
-            }
-            if (stopBtn) {
-                stopBtn.addEventListener('click', stopSpeakingOnly);
-            }
+
+            if (micBtn) micBtn.addEventListener('click', handleMicClick);
+            if (stopBtn) stopBtn.addEventListener('click', stopSpeakingOnly);
 
             window._wellnessChatInitialized = true;
             return true;
