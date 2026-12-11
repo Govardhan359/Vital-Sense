@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Dashboard — Vital Sense</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-base: #05070f;
+            --card-bg: rgba(13, 17, 28, 0.75);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --cyan-glow: #00D9FF;
+            --emerald-glow: #10B981;
+            --text-main: #F8FAFC;
+            --text-muted: #94A3B8;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-base);
+            min-height: 100vh;
+            color: var(--text-main);
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        #webgl-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.75;
+        }
+
+        .navbar {
+            background: rgba(9, 11, 20, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 14px 28px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 217, 255, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .navbar-brand {
+            color: #FFFFFF;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            letter-spacing: -0.02em;
+        }
+
+        .brand-logo-icon { color: #00D9FF; display: flex; align-items: center; }
+
+        .brand-logo-text {
+            background: linear-gradient(135deg, #00D9FF 0%, #38BDF8 50%, #818CF8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-menu {
+            display: flex;
+            gap: 6px;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .nav-item {
+            padding: 8px 16px;
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid transparent;
+            border-radius: 9999px;
+            font-weight: 600;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+        }
+
+        .nav-item.active {
+            color: #FFFFFF;
+            background: rgba(0, 217, 255, 0.12);
+            border-color: rgba(0, 217, 255, 0.35);
+            box-shadow: 0 0 16px rgba(0, 217, 255, 0.2);
+        }
+
+        .navbar-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .staff-pill {
+            color: var(--text-main);
+            font-weight: 600;
+            font-size: 13px;
+            padding: 6px 14px 6px 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .staff-avatar {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.35), rgba(16, 185, 129, 0.35));
+            border: 1px solid rgba(0, 217, 255, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #38BDF8;
+        }
+
+        .btn-logout {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, rgba(255, 0, 110, 0.2), rgba(239, 68, 68, 0.2));
+            border: 1px solid rgba(255, 0, 110, 0.4);
+            color: #FDA4AF;
+            border-radius: 9999px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 12px;
+            transition: all 0.25s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: inherit;
+        }
+
+        .btn-logout:hover {
+            background: linear-gradient(135deg, #FF006E 0%, #EF4444 100%);
+            color: #FFFFFF;
+            transform: translateY(-1px);
+            box-shadow: 0 0 20px rgba(255, 0, 110, 0.4);
+        }
+
+        .page-container {
+            max-width: 1200px;
+            margin: 30px auto 0;
+            padding: 0 20px 60px;
+            position: relative;
+            z-index: 10;
+            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .hero-outer-frame {
+            border: 1px solid #27272a;
+            border-radius: 24px;
+            padding: 8px;
+            background: rgba(9, 11, 19, 0.55);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 35px rgba(0, 217, 255, 0.06);
+            margin-bottom: 28px;
+        }
+
+        .hero-inner-frame {
+            border: 1px solid #27272a;
+            border-radius: 18px;
+            padding: 32px 28px;
+            background: radial-gradient(circle at 50% 0%, rgba(0, 217, 255, 0.1), transparent 70%);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 9999px;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            margin-bottom: 12px;
+        }
+
+        .status-badge p {
+            font-size: 11px;
+            font-weight: 700;
+            color: #34D399;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .hero-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: clamp(1.6rem, 3vw, 2.4rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            color: #FFFFFF;
+            margin-bottom: 6px;
+        }
+
+        .hero-title span {
+            background: linear-gradient(135deg, #00D9FF 0%, #38BDF8 50%, #818CF8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-subtitle {
+            color: var(--text-muted);
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .session-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 9999px;
+            background: rgba(0, 217, 255, 0.1);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            color: #38BDF8;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 217, 255, 0.03);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            margin-bottom: 24px;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .card-title {
+            color: #FFFFFF;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-subtitle {
+            color: var(--text-muted);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        /* Structured placeholders for upcoming Token Management modules */
+        .token-module-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .token-slot-box {
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px dashed rgba(255, 255, 255, 0.12);
+            border-radius: 14px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .token-slot-box .label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .token-slot-box .value {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 24px;
+            font-weight: 700;
+            color: #38BDF8;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 36px 16px;
+            background: rgba(10, 14, 26, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 14px;
+            color: var(--text-muted);
+        }
+
+        .empty-state-icon {
+            margin-bottom: 12px;
+            color: #38BDF8;
+            display: flex;
+            justify-content: center;
+            opacity: 0.85;
+        }
+
+        .empty-state-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: #F8FAFC;
+            margin-bottom: 6px;
+        }
+
+        .empty-state-text {
+            font-size: 13px;
+            max-width: 480px;
+            margin: 0 auto;
+            line-height: 1.5;
+        }
+
+        .icon-xs { width: 14px; height: 14px; stroke-width: 2; }
+        .icon-sm { width: 16px; height: 16px; stroke-width: 2; }
+        .icon-md { width: 20px; height: 20px; stroke-width: 2; }
+        .icon-lg { width: 26px; height: 26px; stroke-width: 2; }
+        .icon-xl { width: 40px; height: 40px; stroke-width: 1.75; }
+
+        @media (max-width: 860px) {
+            .navbar { flex-direction: column; gap: 12px; padding: 12px 16px; }
+            .navbar-right { width: 100%; justify-content: space-between; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="webgl-bg"></canvas>
+
+    <nav class="navbar">
+        <a href="/staff/dashboard" class="navbar-brand">
+            <span class="brand-logo-icon"><i data-lucide="activity" class="icon-lg"></i></span>
+            <span class="brand-logo-text">Vital Sense</span>
+        </a>
+        <div class="nav-menu">
+            <a href="/staff/dashboard" class="nav-item active">
+                <i data-lucide="hospital" class="icon-sm"></i>
+                <span>Staff Portal</span>
+            </a>
+        </div>
+        <div class="navbar-right">
+            <div class="staff-pill">
+                <span class="staff-avatar"><i data-lucide="shield-check" class="icon-xs"></i></span>
+                <span>{{ staff_profile.hospital_name if staff_profile else 'Hospital Staff' }}</span>
+            </div>
+            <button class="btn-logout" onclick="logout()">
+                <i data-lucide="log-out" class="icon-sm"></i>
+                <span>Sign Out</span>
+            </button>
+        </div>
+    </nav>
+
+    <main class="page-container">
+        <section class="hero-outer-frame">
+            <div class="hero-inner-frame">
+                <div>
+                    <div class="status-badge">
+                        <i data-lucide="check-circle" class="icon-xs" style="color:#34D399;"></i>
+                        <p>Verified Hospital Staff Portal</p>
+                    </div>
+                    <h1 class="hero-title">
+                        Welcome, <span>{{ staff_profile.hospital_name if staff_profile else 'Hospital Staff' }}</span>
+                    </h1>
+                    <p class="hero-subtitle">
+                        <i data-lucide="map-pin" class="icon-sm" style="color:#00D9FF;"></i>
+                        <span>{{ staff_profile.hospital_location if staff_profile else 'Location not specified' }}</span>
+                    </p>
+                </div>
+                <div class="session-pill">
+                    <i data-lucide="clock" class="icon-sm"></i>
+                    <span>8-Hour Secure Staff Session Active</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Token Management Section (Structured for future queue / token generation / call next patient) -->
+        <section id="tokenQueueCard" class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i data-lucide="ticket" class="icon-md" style="color:#00D9FF;"></i>
+                        <span>Token Management</span>
+                    </h2>
+                    <p class="card-subtitle">Outpatient queue orchestration, token issuance, and patient call controls</p>
+                </div>
+            </div>
+
+            <div class="token-module-grid">
+                <div id="currentTokenDisplay" class="token-slot-box">
+                    <div class="label">Active Token</div>
+                    <div class="value">--</div>
+                </div>
+                <div id="tokenQueueSummary" class="token-slot-box">
+                    <div class="label">Waiting Queue</div>
+                    <div class="value">--</div>
+                </div>
+                <div id="callNextContainer" class="token-slot-box">
+                    <div class="label">Next Patient Control</div>
+                    <div class="value" style="font-size:14px; color:#94A3B8; padding-top:6px;">Standby</div>
+                </div>
+            </div>
+
+            <div class="empty-state">
+                <div class="empty-state-icon">
+                    <i data-lucide="hourglass" class="icon-xl"></i>
+                </div>
+                <div class="empty-state-title">Token generation coming next</div>
+                <div class="empty-state-text">
+                    This workspace is ready for live outpatient token numbering, department queue tracking, and one-click next-patient announcements.
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (function initWebGLShader() {
+            const canvas = document.getElementById('webgl-bg');
+            if (!canvas || typeof THREE === 'undefined') return;
+            const scene = new THREE.Scene();
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setClearColor(new THREE.Color(0x05070f), 1.0);
+            const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, -1);
+            const uniforms = {
+                resolution: { value: [window.innerWidth, window.innerHeight] },
+                time: { value: 0.0 },
+                xScale: { value: 1.0 },
+                yScale: { value: 0.45 },
+                distortion: { value: 0.045 },
+            };
+            const material = new THREE.RawShaderMaterial({
+                vertexShader: `attribute vec3 position; void main() { gl_Position = vec4(position, 1.0); }`,
+                fragmentShader: `
+                    precision highp float;
+                    uniform vec2 resolution; uniform float time; uniform float xScale; uniform float yScale; uniform float distortion;
+                    void main() {
+                        vec2 p = (gl_FragCoord.xy * 2.0 - resolution) / min(resolution.x, resolution.y);
+                        float d = length(p) * distortion;
+                        float r = 0.045 / abs(p.y + sin((p.x * (1.0 + d) + time) * xScale) * yScale);
+                        float g = 0.045 / abs(p.y + sin((p.x + time) * xScale) * yScale);
+                        float b = 0.065 / abs(p.y + sin((p.x * (1.0 - d) + time) * xScale) * yScale);
+                        gl_FragColor = vec4(r * 0.35, g * 0.75, b * 1.15, 1.0);
+                    }
+                `,
+                uniforms,
+                side: THREE.DoubleSide,
+            });
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+                -1,-1,0, 1,-1,0, -1,1,0, 1,-1,0, -1,1,0, 1,1,0
+            ]), 3));
+            scene.add(new THREE.Mesh(geometry, material));
+            function handleResize() {
+                renderer.setSize(window.innerWidth, window.innerHeight, false);
+                uniforms.resolution.value = [window.innerWidth, window.innerHeight];
+            }
+            handleResize();
+            window.addEventListener('resize', handleResize);
+            (function animate() {
+                uniforms.time.value += 0.01;
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate);
+            })();
+        })();
+
+        if (window.lucide) lucide.createIcons();
+
+        async function logout() {
+            try {
+                await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+                window.location.href = '/auth.html?role=staff';
+            } catch (err) {
+                console.error('Logout error:', err);
+            }
+        }
+    </script>
+</body>
+</html>

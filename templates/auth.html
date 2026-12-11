@@ -103,10 +103,53 @@
             pointer-events: none;
         }
 
+        /* Role Pill Toggle at top of card */
+        .role-toggle-wrap {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 18px;
+        }
+
+        .role-pill-toggle {
+            display: inline-flex;
+            padding: 4px;
+            border-radius: 9999px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            gap: 4px;
+        }
+
+        .role-pill-btn {
+            padding: 7px 18px;
+            border-radius: 9999px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.25s ease;
+        }
+
+        .role-pill-btn:hover {
+            color: #FFFFFF;
+        }
+
+        .role-pill-btn.active {
+            color: #FFFFFF;
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.24), rgba(56, 189, 248, 0.18));
+            border-color: rgba(0, 217, 255, 0.45);
+            box-shadow: 0 0 16px rgba(0, 217, 255, 0.22);
+        }
+
         /* Header & Badges */
         .header {
             text-align: center;
-            margin-bottom: 28px;
+            margin-bottom: 24px;
         }
 
         .brand-badge {
@@ -118,6 +161,12 @@
             background: rgba(16, 185, 129, 0.12);
             border: 1px solid rgba(16, 185, 129, 0.3);
             margin-bottom: 16px;
+            transition: all 0.25s ease;
+        }
+
+        .brand-badge.staff-mode {
+            background: rgba(0, 217, 255, 0.12);
+            border-color: rgba(0, 217, 255, 0.35);
         }
 
         .ping-dot {
@@ -147,6 +196,10 @@
             background-color: #10B981;
         }
 
+        .brand-badge.staff-mode .ping-dot span {
+            background-color: #00D9FF;
+        }
+
         @keyframes ping {
             75%, 100% {
                 transform: scale(2);
@@ -160,6 +213,10 @@
             color: #34D399;
             letter-spacing: 0.5px;
             text-transform: uppercase;
+        }
+
+        .brand-badge.staff-mode p {
+            color: #38BDF8;
         }
 
         .header h1 {
@@ -276,6 +333,93 @@
             background: rgba(15, 23, 42, 0.95);
         }
 
+        /* Drag-and-Drop Certificate Upload Box */
+        .cert-dropzone {
+            border: 1.5px dashed rgba(0, 217, 255, 0.35);
+            background: rgba(10, 14, 26, 0.75);
+            border-radius: 12px;
+            padding: 18px 14px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .cert-dropzone:hover,
+        .cert-dropzone.dragover {
+            border-color: #00D9FF;
+            background: rgba(0, 217, 255, 0.08);
+            box-shadow: 0 0 18px rgba(0, 217, 255, 0.16);
+        }
+
+        .cert-dropzone-icon {
+            color: #38BDF8;
+            display: flex;
+            justify-content: center;
+            margin-bottom: 8px;
+        }
+
+        .cert-dropzone-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #E2E8F0;
+            margin-bottom: 4px;
+        }
+
+        .cert-dropzone-hint {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .cert-file-preview {
+            display: none;
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(0, 217, 255, 0.1);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 12px;
+        }
+
+        .cert-file-preview.visible {
+            display: flex;
+        }
+
+        .cert-file-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            color: #E2E8F0;
+        }
+
+        .cert-file-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-weight: 600;
+        }
+
+        .cert-remove-btn {
+            background: rgba(239, 68, 68, 0.18);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            color: #FCA5A5;
+            border-radius: 9999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            flex-shrink: 0;
+        }
+
+        .cert-remove-btn:hover {
+            background: rgba(239, 68, 68, 0.35);
+            color: #FFFFFF;
+        }
+
         /* Liquid Glass Button Style */
         .liquid-btn {
             position: relative;
@@ -378,22 +522,9 @@
             gap: 6px;
         }
 
-        /* Lucide icon inline sizing */
-        .icon-sm {
-            width: 16px;
-            height: 16px;
-            stroke-width: 2;
-        }
-        .icon-md {
-            width: 18px;
-            height: 18px;
-            stroke-width: 2;
-        }
-        .icon-lg {
-            width: 24px;
-            height: 24px;
-            stroke-width: 2;
-        }
+        .icon-sm { width: 16px; height: 16px; stroke-width: 2; }
+        .icon-md { width: 18px; height: 18px; stroke-width: 2; }
+        .icon-lg { width: 24px; height: 24px; stroke-width: 2; }
     </style>
 </head>
 <body>
@@ -403,27 +534,41 @@
     <div class="auth-wrapper">
         <div class="frame-outer">
             <div class="frame-inner">
+                <!-- Role Pill Toggle -->
+                <div class="role-toggle-wrap">
+                    <div class="role-pill-toggle" role="tablist" aria-label="Account Role">
+                        <button type="button" id="rolePatientBtn" class="role-pill-btn active" onclick="setRole('patient')">
+                            <i data-lucide="user" class="icon-sm"></i>
+                            <span>Patient</span>
+                        </button>
+                        <button type="button" id="roleStaffBtn" class="role-pill-btn" onclick="setRole('staff')">
+                            <i data-lucide="stethoscope" class="icon-sm"></i>
+                            <span>Staff</span>
+                        </button>
+                    </div>
+                </div>
+
                 <div class="header">
-                    <div class="brand-badge">
+                    <div id="brandBadge" class="brand-badge">
                         <span class="ping-dot">
                             <span></span>
                             <span></span>
                         </span>
-                        <p>Biometric Intelligence 2.0</p>
+                        <p id="brandBadgeText">Biometric Intelligence 2.0</p>
                     </div>
                     <h1>
                         <span class="brand-icon"><i data-lucide="activity" class="icon-lg"></i></span>
                         <span class="logo-glow">Vital Sense</span>
                     </h1>
-                    <p>Next-Gen Health Tracking &amp; AI Diagnostics</p>
+                    <p id="headerSubtitle">Next-Gen Health Tracking &amp; AI Diagnostics</p>
                 </div>
 
                 <div class="tabs">
-                    <button class="tab-btn active" onclick="switchTab('login')">
+                    <button type="button" id="tabLoginBtn" class="tab-btn active" onclick="switchTab('login', this)">
                         <i data-lucide="log-in" class="icon-sm"></i>
                         <span>Sign In</span>
                     </button>
-                    <button class="tab-btn" onclick="switchTab('register')">
+                    <button type="button" id="tabRegisterBtn" class="tab-btn" onclick="switchTab('register', this)">
                         <i data-lucide="user-plus" class="icon-sm"></i>
                         <span>Create Account</span>
                     </button>
@@ -432,6 +577,8 @@
                 <!-- LOGIN TAB -->
                 <div id="login" class="tab-content active">
                     <div class="message" id="loginMessage"></div>
+
+                    <!-- Patient Login Form (unchanged behavior) -->
                     <form id="loginForm" onsubmit="handleLogin(event)">
                         <div class="form-group">
                             <label for="loginUsername">
@@ -457,11 +604,60 @@
                             <span class="spinner"></span> Authenticating...
                         </div>
                     </form>
+
+                    <!-- Staff Login Form (ONLY 3 fields; never remembered/pre-filled) -->
+                    <form id="staffLoginForm" onsubmit="handleStaffLogin(event)" autocomplete="off" style="display:none;">
+                        <div class="form-group">
+                            <label for="staffLoginHospitalName">
+                                <i data-lucide="building-2" class="icon-sm"></i>
+                                Hospital Name
+                            </label>
+                            <input type="text" id="staffLoginHospitalName" name="hospital_name" autocomplete="off" required placeholder="Enter hospital name">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="staffLoginHospitalLocation">
+                                <i data-lucide="map-pin" class="icon-sm"></i>
+                                Hospital Location
+                            </label>
+                            <input type="text" id="staffLoginHospitalLocation" name="hospital_location" autocomplete="off" required placeholder="City / Branch location">
+                        </div>
+
+                        <div class="form-group">
+                            <label>
+                                <i data-lucide="file-badge" class="icon-sm"></i>
+                                Hospital-Provided Certificate
+                            </label>
+                            <input type="file" id="staffLoginCertInput" accept=".pdf,.jpg,.jpeg,.png" style="display:none;">
+                            <div id="staffLoginDropzone" class="cert-dropzone" tabindex="0">
+                                <div class="cert-dropzone-icon"><i data-lucide="upload-cloud" class="icon-lg"></i></div>
+                                <div class="cert-dropzone-title">Drag &amp; drop certificate or click to upload</div>
+                                <div class="cert-dropzone-hint">PDF, JPG, JPEG, or PNG • Max 5 MB</div>
+                            </div>
+                            <div id="staffLoginCertPreview" class="cert-file-preview">
+                                <div class="cert-file-meta">
+                                    <i data-lucide="file-check" class="icon-sm" style="color:#38BDF8;flex-shrink:0;"></i>
+                                    <span id="staffLoginCertName" class="cert-file-name"></span>
+                                </div>
+                                <button type="button" class="cert-remove-btn" onclick="clearCertFile('login')">Remove</button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="liquid-btn">
+                            <span>Sign In to Staff Portal</span>
+                            <i data-lucide="arrow-right" class="icon-sm"></i>
+                        </button>
+                        <div class="loading" id="staffLoginLoading">
+                            <span class="spinner"></span> Verifying hospital credentials...
+                        </div>
+                    </form>
                 </div>
 
                 <!-- REGISTER TAB -->
                 <div id="register" class="tab-content">
                     <div class="message" id="registerMessage"></div>
+
+                    <!-- Patient Registration Form (unchanged behavior) -->
                     <form id="registerForm" onsubmit="handleRegister(event)">
                         <div class="form-group">
                             <label for="registerFullName">
@@ -517,6 +713,53 @@
                         </button>
                         <div class="loading" id="registerLoading">
                             <span class="spinner"></span> Creating profile...
+                        </div>
+                    </form>
+
+                    <!-- Staff Registration Form (ONLY 3 fields) -->
+                    <form id="staffRegisterForm" onsubmit="handleStaffRegister(event)" autocomplete="off" style="display:none;">
+                        <div class="form-group">
+                            <label for="staffRegHospitalName">
+                                <i data-lucide="building-2" class="icon-sm"></i>
+                                Hospital Name
+                            </label>
+                            <input type="text" id="staffRegHospitalName" name="hospital_name" autocomplete="off" required placeholder="Enter hospital name">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="staffRegHospitalLocation">
+                                <i data-lucide="map-pin" class="icon-sm"></i>
+                                Hospital Location
+                            </label>
+                            <input type="text" id="staffRegHospitalLocation" name="hospital_location" autocomplete="off" required placeholder="City / Branch location">
+                        </div>
+
+                        <div class="form-group">
+                            <label>
+                                <i data-lucide="file-badge" class="icon-sm"></i>
+                                Hospital-Provided Certificate
+                            </label>
+                            <input type="file" id="staffRegCertInput" accept=".pdf,.jpg,.jpeg,.png" style="display:none;">
+                            <div id="staffRegDropzone" class="cert-dropzone" tabindex="0">
+                                <div class="cert-dropzone-icon"><i data-lucide="upload-cloud" class="icon-lg"></i></div>
+                                <div class="cert-dropzone-title">Drag &amp; drop certificate or click to upload</div>
+                                <div class="cert-dropzone-hint">PDF, JPG, JPEG, or PNG • Max 5 MB</div>
+                            </div>
+                            <div id="staffRegCertPreview" class="cert-file-preview">
+                                <div class="cert-file-meta">
+                                    <i data-lucide="file-check" class="icon-sm" style="color:#38BDF8;flex-shrink:0;"></i>
+                                    <span id="staffRegCertName" class="cert-file-name"></span>
+                                </div>
+                                <button type="button" class="cert-remove-btn" onclick="clearCertFile('register')">Remove</button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="liquid-btn">
+                            <span>Submit Staff Registration</span>
+                            <i data-lucide="arrow-right" class="icon-sm"></i>
+                        </button>
+                        <div class="loading" id="staffRegisterLoading">
+                            <span class="spinner"></span> Submitting verification request...
                         </div>
                     </form>
                 </div>
@@ -575,7 +818,7 @@
                     float r = 0.045 / abs(p.y + sin((rx + time) * xScale) * yScale);
                     float g = 0.045 / abs(p.y + sin((gx + time) * xScale) * yScale);
                     float b = 0.065 / abs(p.y + sin((bx + time) * xScale) * yScale);
-                    
+
                     gl_FragColor = vec4(r * 0.4, g * 0.8, b * 1.2, 1.0);
                 }
             `;
@@ -620,27 +863,155 @@
             animate();
         })();
 
-        // Initialize Lucide Icons
         if (window.lucide) {
             lucide.createIcons();
         }
 
-        function switchTab(tab) {
+        const MAX_CERT_BYTES = 5 * 1024 * 1024;
+        const ALLOWED_EXTS = ['pdf', 'jpg', 'jpeg', 'png'];
+        let currentRole = 'patient';
+        const selectedCertFiles = { login: null, register: null };
+
+        function setRole(role) {
+            currentRole = role === 'staff' ? 'staff' : 'patient';
+            try {
+                sessionStorage.setItem('vitalSenseSelectedRole', currentRole);
+            } catch (e) {}
+
+            document.getElementById('rolePatientBtn').classList.toggle('active', currentRole === 'patient');
+            document.getElementById('roleStaffBtn').classList.toggle('active', currentRole === 'staff');
+
+            const badge = document.getElementById('brandBadge');
+            const badgeText = document.getElementById('brandBadgeText');
+            const subtitle = document.getElementById('headerSubtitle');
+
+            if (currentRole === 'staff') {
+                badge.classList.add('staff-mode');
+                badgeText.textContent = 'STAFF PORTAL';
+                subtitle.textContent = 'Hospital Staff Verification & Outpatient Queue Access';
+            } else {
+                badge.classList.remove('staff-mode');
+                badgeText.textContent = 'Biometric Intelligence 2.0';
+                subtitle.textContent = 'Next-Gen Health Tracking & AI Diagnostics';
+            }
+
+            document.getElementById('loginForm').style.display = currentRole === 'patient' ? 'block' : 'none';
+            document.getElementById('staffLoginForm').style.display = currentRole === 'staff' ? 'block' : 'none';
+            document.getElementById('registerForm').style.display = currentRole === 'patient' ? 'block' : 'none';
+            document.getElementById('staffRegisterForm').style.display = currentRole === 'staff' ? 'block' : 'none';
+
+            clearMessage('loginMessage');
+            clearMessage('registerMessage');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function switchTab(tab, btnEl) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
             document.getElementById(tab).classList.add('active');
-            if (event && event.target) {
-                event.target.closest('.tab-btn').classList.add('active');
-            }
+            const targetBtn = btnEl || document.getElementById(tab === 'login' ? 'tabLoginBtn' : 'tabRegisterBtn');
+            if (targetBtn) targetBtn.classList.add('active');
+            try {
+                sessionStorage.setItem('vitalSenseSelectedTab', tab);
+            } catch (e) {}
             if (window.lucide) lucide.createIcons();
+        }
+
+        function clearMessage(elementId) {
+            const msgEl = document.getElementById(elementId);
+            if (!msgEl) return;
+            msgEl.className = 'message';
+            msgEl.innerHTML = '';
         }
 
         function showMessage(elementId, message, type) {
             const msgEl = document.getElementById(elementId);
             const iconName = type === 'success' ? 'check-circle' : 'alert-circle';
-            msgEl.innerHTML = `<i data-lucide="${iconName}" class="icon-sm"></i><span>${message}</span>`;
+            msgEl.innerHTML = `<i data-lucide="${iconName}" class="icon-sm"></i><span></span>`;
+            msgEl.querySelector('span').textContent = message;
             msgEl.className = `message ${type}`;
             if (window.lucide) lucide.createIcons();
+        }
+
+        function validateCertClient(file, msgElementId) {
+            if (!file) return false;
+            const parts = file.name.split('.');
+            const ext = parts.length > 1 ? parts.pop().toLowerCase() : '';
+            if (!ALLOWED_EXTS.includes(ext)) {
+                showMessage(msgElementId, 'Only PDF, JPG, JPEG, and PNG certificate files are allowed.', 'error');
+                return false;
+            }
+            if (file.size === 0) {
+                showMessage(msgElementId, 'Uploaded certificate file is empty.', 'error');
+                return false;
+            }
+            if (file.size > MAX_CERT_BYTES) {
+                showMessage(msgElementId, 'Certificate file must be 5 MB or smaller.', 'error');
+                return false;
+            }
+            return true;
+        }
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return `${bytes} B`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        function setCertFile(mode, file) {
+            const msgId = mode === 'login' ? 'loginMessage' : 'registerMessage';
+            if (!validateCertClient(file, msgId)) {
+                clearCertFile(mode);
+                return;
+            }
+            clearMessage(msgId);
+            selectedCertFiles[mode] = file;
+            const previewEl = document.getElementById(mode === 'login' ? 'staffLoginCertPreview' : 'staffRegCertPreview');
+            const nameEl = document.getElementById(mode === 'login' ? 'staffLoginCertName' : 'staffRegCertName');
+            nameEl.textContent = `${file.name} (${formatBytes(file.size)})`;
+            previewEl.classList.add('visible');
+        }
+
+        function clearCertFile(mode) {
+            selectedCertFiles[mode] = null;
+            const inputEl = document.getElementById(mode === 'login' ? 'staffLoginCertInput' : 'staffRegCertInput');
+            const previewEl = document.getElementById(mode === 'login' ? 'staffLoginCertPreview' : 'staffRegCertPreview');
+            const nameEl = document.getElementById(mode === 'login' ? 'staffLoginCertName' : 'staffRegCertName');
+            if (inputEl) inputEl.value = '';
+            if (nameEl) nameEl.textContent = '';
+            if (previewEl) previewEl.classList.remove('visible');
+        }
+
+        function setupDropzone(mode) {
+            const dropzone = document.getElementById(mode === 'login' ? 'staffLoginDropzone' : 'staffRegDropzone');
+            const inputEl = document.getElementById(mode === 'login' ? 'staffLoginCertInput' : 'staffRegCertInput');
+
+            dropzone.addEventListener('click', () => inputEl.click());
+            dropzone.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    inputEl.click();
+                }
+            });
+            inputEl.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    setCertFile(mode, e.target.files[0]);
+                }
+            });
+            dropzone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropzone.classList.add('dragover');
+            });
+            dropzone.addEventListener('dragleave', () => {
+                dropzone.classList.remove('dragover');
+            });
+            dropzone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('dragover');
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    setCertFile(mode, e.dataTransfer.files[0]);
+                }
+            });
         }
 
         async function handleLogin(event) {
@@ -662,8 +1033,16 @@
                 const data = await response.json();
 
                 if (data.success) {
-                    showMessage('loginMessage', 'Authentication verified. Initializing dashboard...', 'success');
-                    setTimeout(() => window.location.href = '/', 1200);
+                    let targetUrl = '/';
+                    try {
+                        const roleResp = await fetch('/api/staff/session-role', { credentials: 'include' });
+                        const roleData = await roleResp.json();
+                        if (roleData && roleData.redirect) {
+                            targetUrl = roleData.redirect;
+                        }
+                    } catch (e) {}
+                    showMessage('loginMessage', 'Authentication verified. Redirecting...', 'success');
+                    setTimeout(() => window.location.href = targetUrl, 1000);
                 } else {
                     showMessage('loginMessage', data.message, 'error');
                 }
@@ -714,6 +1093,118 @@
                 loadingEl.style.display = 'none';
             }
         }
+
+        async function handleStaffLogin(event) {
+            event.preventDefault();
+            const hospitalName = document.getElementById('staffLoginHospitalName').value.trim();
+            const hospitalLocation = document.getElementById('staffLoginHospitalLocation').value.trim();
+            const certFile = selectedCertFiles.login;
+            const loadingEl = document.getElementById('staffLoginLoading');
+
+            if (!hospitalName || !hospitalLocation || !certFile) {
+                showMessage('loginMessage', 'Please enter Hospital Name, Hospital Location, and upload your certificate.', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('hospital_name', hospitalName);
+            formData.append('hospital_location', hospitalLocation);
+            formData.append('certificate', certFile);
+
+            loadingEl.style.display = 'block';
+
+            try {
+                const response = await fetch('/api/staff/login', {
+                    method: 'POST',
+                    credentials: 'include',
+                    body: formData,
+                });
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showMessage('loginMessage', data.message || 'Staff Portal verified. Redirecting...', 'success');
+                    setTimeout(() => window.location.href = data.redirect || '/staff/dashboard', 900);
+                } else {
+                    showMessage('loginMessage', data.message || 'Details do not match any approved staff account.', 'error');
+                }
+            } catch (err) {
+                showMessage('loginMessage', 'Connection error. Please try again.', 'error');
+            } finally {
+                loadingEl.style.display = 'none';
+            }
+        }
+
+        async function handleStaffRegister(event) {
+            event.preventDefault();
+            const hospitalName = document.getElementById('staffRegHospitalName').value.trim();
+            const hospitalLocation = document.getElementById('staffRegHospitalLocation').value.trim();
+            const certFile = selectedCertFiles.register;
+            const loadingEl = document.getElementById('staffRegisterLoading');
+
+            if (!hospitalName || !hospitalLocation || !certFile) {
+                showMessage('registerMessage', 'Please enter Hospital Name, Hospital Location, and upload your certificate.', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('hospital_name', hospitalName);
+            formData.append('hospital_location', hospitalLocation);
+            formData.append('certificate', certFile);
+
+            loadingEl.style.display = 'block';
+
+            try {
+                const response = await fetch('/api/staff/register', {
+                    method: 'POST',
+                    credentials: 'include',
+                    body: formData,
+                });
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showMessage('registerMessage', data.message, 'success');
+                    document.getElementById('staffRegisterForm').reset();
+                    clearCertFile('register');
+                } else {
+                    showMessage('registerMessage', data.message || 'Staff registration failed.', 'error');
+                }
+            } catch (err) {
+                showMessage('registerMessage', 'Connection error. Please try again.', 'error');
+            } finally {
+                loadingEl.style.display = 'none';
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setupDropzone('login');
+            setupDropzone('register');
+
+            // Ensure staff login fields are never pre-filled
+            document.getElementById('staffLoginForm').reset();
+            clearCertFile('login');
+
+            // Restore selected role toggle if page reloaded (e.g. ?role=staff or sessionStorage)
+            const params = new URLSearchParams(window.location.search);
+            const urlRole = params.get('role');
+            let savedRole = null;
+            let savedTab = null;
+            try {
+                savedRole = sessionStorage.getItem('vitalSenseSelectedRole');
+                savedTab = sessionStorage.getItem('vitalSenseSelectedTab');
+            } catch (e) {}
+
+            if (urlRole === 'staff' || urlRole === 'patient') {
+                setRole(urlRole);
+            } else if (savedRole === 'staff') {
+                setRole('staff');
+            } else {
+                setRole('patient');
+            }
+
+            if (savedTab === 'register' || savedTab === 'login') {
+                switchTab(savedTab);
+            }
+        });
     </script>
 </body>
 </html>

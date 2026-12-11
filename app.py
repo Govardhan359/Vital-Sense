@@ -94,6 +94,7 @@ class User(db.Model):
     full_name = db.Column(db.String(120))
     phone = db.Column(db.String(20))
     age = db.Column(db.Integer)
+    role = db.Column(db.String(20), nullable=False, default='patient')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     # Relationships
@@ -1586,6 +1587,9 @@ def today_reminders_page():
             return app.send_static_file('today_reminders.html')
     return render_template('auth.html') if app.template_folder else app.send_static_file('auth.html')
 
+
+from appointments import appointments_bp; app.register_blueprint(appointments_bp)
+from staff import staff_bp; app.register_blueprint(staff_bp)
 
 if __name__ == '__main__':
     with app.app_context():

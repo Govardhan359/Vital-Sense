@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Verification — Vital Sense Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-base: #05070f;
+            --card-bg: rgba(13, 17, 28, 0.78);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --cyan-glow: #00D9FF;
+            --text-main: #F8FAFC;
+            --text-muted: #94A3B8;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-base);
+            min-height: 100vh;
+            color: var(--text-main);
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        #webgl-bg {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.75;
+        }
+
+        .navbar {
+            background: rgba(9, 11, 20, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 14px 28px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 217, 255, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .navbar-brand {
+            color: #FFFFFF;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .brand-logo-icon { color: #00D9FF; display: flex; align-items: center; }
+
+        .brand-logo-text {
+            background: linear-gradient(135deg, #00D9FF 0%, #38BDF8 50%, #818CF8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-menu {
+            display: flex;
+            gap: 6px;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .nav-item {
+            padding: 8px 16px;
+            border-radius: 9999px;
+            font-weight: 600;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            color: #FFFFFF;
+            background: rgba(0, 217, 255, 0.12);
+            border: 1px solid rgba(0, 217, 255, 0.35);
+            box-shadow: 0 0 16px rgba(0, 217, 255, 0.2);
+        }
+
+        .navbar-right { display: flex; align-items: center; gap: 12px; }
+
+        .admin-pill {
+            color: var(--text-main);
+            font-weight: 600;
+            font-size: 13px;
+            padding: 6px 14px 6px 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .admin-avatar {
+            width: 26px; height: 26px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(129, 140, 248, 0.4), rgba(0, 217, 255, 0.35));
+            border: 1px solid rgba(0, 217, 255, 0.5);
+            display: flex; align-items: center; justify-content: center;
+            color: #38BDF8;
+        }
+
+        .btn-logout {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, rgba(255, 0, 110, 0.2), rgba(239, 68, 68, 0.2));
+            border: 1px solid rgba(255, 0, 110, 0.4);
+            color: #FDA4AF;
+            border-radius: 9999px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 12px;
+            transition: all 0.25s ease;
+            display: inline-flex; align-items: center; gap: 6px;
+            font-family: inherit;
+        }
+
+        .btn-logout:hover {
+            background: linear-gradient(135deg, #FF006E 0%, #EF4444 100%);
+            color: #FFFFFF;
+            box-shadow: 0 0 20px rgba(255, 0, 110, 0.4);
+        }
+
+        .page-container {
+            max-width: 1260px;
+            margin: 30px auto 0;
+            padding: 0 20px 60px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .hero-outer-frame {
+            border: 1px solid #27272a;
+            border-radius: 22px;
+            padding: 8px;
+            background: rgba(9, 11, 19, 0.55);
+            backdrop-filter: blur(24px);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 35px rgba(0, 217, 255, 0.06);
+            margin-bottom: 24px;
+        }
+
+        .hero-inner-frame {
+            border: 1px solid #27272a;
+            border-radius: 16px;
+            padding: 26px 28px;
+            background: radial-gradient(circle at 50% 0%, rgba(0, 217, 255, 0.1), transparent 70%);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .page-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: clamp(1.6rem, 3vw, 2.2rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+        }
+
+        .page-title span {
+            background: linear-gradient(135deg, #00D9FF 0%, #38BDF8 50%, #818CF8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .page-subtitle { color: var(--text-muted); font-size: 14px; margin-top: 6px; }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(20px);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .card-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .metal-btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 7px 13px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
+            color: #F1F5F9;
+            font-size: 12px; font-weight: 600;
+            cursor: pointer; font-family: inherit;
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+
+        .metal-btn:hover:not(:disabled) {
+            background: linear-gradient(180deg, #334155 0%, #1E293B 100%);
+            border-color: rgba(0, 217, 255, 0.4);
+        }
+
+        .btn-approve {
+            background: linear-gradient(180deg, #065F46 0%, #064E3B 100%);
+            border-color: rgba(16, 185, 129, 0.45);
+            color: #D1FAE5;
+        }
+
+        .btn-approve:hover:not(:disabled) {
+            background: linear-gradient(180deg, #047857 0%, #065F46 100%);
+            border-color: rgba(16, 185, 129, 0.75);
+        }
+
+        .btn-reject {
+            background: linear-gradient(180deg, #991B1B 0%, #7F1D1D 100%);
+            border-color: rgba(239, 68, 68, 0.4);
+            color: #FEE2E2;
+        }
+
+        .btn-reject:hover:not(:disabled) {
+            background: linear-gradient(180deg, #B91C1C 0%, #991B1B 100%);
+            border-color: rgba(239, 68, 68, 0.7);
+        }
+
+        .table-wrap { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th {
+            text-align: left;
+            padding: 12px 14px;
+            color: var(--text-muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        td {
+            padding: 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            vertical-align: middle;
+        }
+
+        tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+        .status-pill {
+            display: inline-flex;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .status-pill.pending { background: rgba(245, 158, 11, 0.16); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.35); }
+        .status-pill.approved { background: rgba(16, 185, 129, 0.16); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.35); }
+        .status-pill.rejected { background: rgba(239, 68, 68, 0.16); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+
+        .actions-cell { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .reason-note { font-size: 11px; color: #FDA4AF; margin-top: 4px; max-width: 240px; }
+
+        /* Reject Modal */
+        .modal-backdrop {
+            position: fixed; inset: 0; z-index: 500;
+            background: rgba(5, 7, 15, 0.78);
+            backdrop-filter: blur(8px);
+            display: none; align-items: center; justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-backdrop.open { display: flex; }
+
+        .modal-card {
+            width: 100%; max-width: 440px;
+            background: rgba(13, 17, 28, 0.96);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+        }
+
+        .modal-card h3 { font-family: 'Space Grotesk', sans-serif; font-size: 18px; margin-bottom: 8px; }
+        .modal-card p { font-size: 13px; color: var(--text-muted); margin-bottom: 14px; }
+
+        textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(10, 14, 26, 0.85);
+            color: #F8FAFC;
+            font-family: inherit;
+            font-size: 13px;
+            min-height: 90px;
+            margin-bottom: 16px;
+        }
+
+        textarea:focus { outline: none; border-color: #00D9FF; }
+
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+        .toast-container {
+            position: fixed; top: 84px; right: 24px; z-index: 999;
+            display: flex; flex-direction: column; gap: 10px; max-width: 380px;
+        }
+
+        .toast {
+            padding: 12px 16px; border-radius: 12px;
+            font-size: 13px; font-weight: 500;
+            display: flex; align-items: center; gap: 8px;
+            backdrop-filter: blur(18px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+        }
+
+        .toast.success { background: rgba(6, 30, 24, 0.92); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.45); }
+        .toast.error { background: rgba(35, 10, 16, 0.92); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.45); }
+
+        .icon-xs { width: 14px; height: 14px; stroke-width: 2; }
+        .icon-sm { width: 16px; height: 16px; stroke-width: 2; }
+        .icon-md { width: 20px; height: 20px; stroke-width: 2; }
+        .icon-lg { width: 26px; height: 26px; stroke-width: 2; }
+
+        @media (max-width: 860px) {
+            .navbar { flex-direction: column; gap: 12px; padding: 12px 16px; }
+            .navbar-right { width: 100%; justify-content: space-between; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="webgl-bg"></canvas>
+    <div id="toastContainer" class="toast-container"></div>
+
+    <nav class="navbar">
+        <a href="/admin/staff-verification" class="navbar-brand">
+            <span class="brand-logo-icon"><i data-lucide="activity" class="icon-lg"></i></span>
+            <span class="brand-logo-text">Vital Sense</span>
+        </a>
+        <div class="nav-menu">
+            <a href="/admin/staff-verification" class="nav-item">
+                <i data-lucide="shield-check" class="icon-sm"></i>
+                <span>Staff Verification</span>
+            </a>
+        </div>
+        <div class="navbar-right">
+            <div class="admin-pill">
+                <span class="admin-avatar"><i data-lucide="user-cog" class="icon-xs"></i></span>
+                <span>{{ admin_name }} (Admin)</span>
+            </div>
+            <button class="btn-logout" onclick="logout()">
+                <i data-lucide="log-out" class="icon-sm"></i>
+                <span>Sign Out</span>
+            </button>
+        </div>
+    </nav>
+
+    <main class="page-container">
+        <section class="hero-outer-frame">
+            <div class="hero-inner-frame">
+                <div>
+                    <h1 class="page-title"><span>Hospital Staff</span> Verification</h1>
+                    <p class="page-subtitle">Review hospital certificates and approve or reject staff portal registrations.</p>
+                </div>
+                <button class="metal-btn" onclick="loadRegistrations()">
+                    <i data-lucide="refresh-cw" class="icon-sm"></i>
+                    <span>Refresh List</span>
+                </button>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i data-lucide="clipboard-check" class="icon-md" style="color:#00D9FF;"></i>
+                    <span>Staff Registrations</span>
+                </h2>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Hospital Name</th>
+                            <th>Hospital Location</th>
+                            <th>Submitted Date</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="registrationsTableBody">
+                        <tr>
+                            <td colspan="5" style="text-align:center; color:#94A3B8; padding:28px;">Loading registrations...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Rejection Reason Modal -->
+    <div id="rejectModal" class="modal-backdrop">
+        <div class="modal-card">
+            <h3>Reject Staff Registration</h3>
+            <p id="rejectModalSubtitle">Enter the reason for rejecting this hospital registration:</p>
+            <textarea id="rejectReasonInput" placeholder="e.g., Certificate is blurry or expired. Please re-upload a valid document."></textarea>
+            <div class="modal-actions">
+                <button type="button" class="metal-btn" onclick="closeRejectModal()">Cancel</button>
+                <button type="button" class="metal-btn btn-reject" onclick="confirmReject()">Confirm Reject</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function initWebGLShader() {
+            const canvas = document.getElementById('webgl-bg');
+            if (!canvas || typeof THREE === 'undefined') return;
+            const scene = new THREE.Scene();
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setClearColor(new THREE.Color(0x05070f), 1.0);
+            const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, -1);
+            const uniforms = {
+                resolution: { value: [window.innerWidth, window.innerHeight] },
+                time: { value: 0.0 },
+                xScale: { value: 1.0 },
+                yScale: { value: 0.45 },
+                distortion: { value: 0.045 },
+            };
+            const material = new THREE.RawShaderMaterial({
+                vertexShader: `attribute vec3 position; void main() { gl_Position = vec4(position, 1.0); }`,
+                fragmentShader: `
+                    precision highp float;
+                    uniform vec2 resolution; uniform float time; uniform float xScale; uniform float yScale; uniform float distortion;
+                    void main() {
+                        vec2 p = (gl_FragCoord.xy * 2.0 - resolution) / min(resolution.x, resolution.y);
+                        float d = length(p) * distortion;
+                        float r = 0.045 / abs(p.y + sin((p.x * (1.0 + d) + time) * xScale) * yScale);
+                        float g = 0.045 / abs(p.y + sin((p.x + time) * xScale) * yScale);
+                        float b = 0.065 / abs(p.y + sin((p.x * (1.0 - d) + time) * xScale) * yScale);
+                        gl_FragColor = vec4(r * 0.35, g * 0.75, b * 1.15, 1.0);
+                    }
+                `,
+                uniforms,
+                side: THREE.DoubleSide,
+            });
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+                -1,-1,0, 1,-1,0, -1,1,0, 1,-1,0, -1,1,0, 1,1,0
+            ]), 3));
+            scene.add(new THREE.Mesh(geometry, material));
+            function handleResize() {
+                renderer.setSize(window.innerWidth, window.innerHeight, false);
+                uniforms.resolution.value = [window.innerWidth, window.innerHeight];
+            }
+            handleResize();
+            window.addEventListener('resize', handleResize);
+            (function animate() {
+                uniforms.time.value += 0.01;
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate);
+            })();
+        })();
+
+        function escapeHtml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        let pendingRejectId = null;
+
+        async function loadRegistrations() {
+            const tbody = document.getElementById('registrationsTableBody');
+            try {
+                const resp = await fetch('/api/admin/staff-registrations', { credentials: 'include' });
+                const data = await resp.json();
+                const items = data.registrations || [];
+
+                if (!data.success || items.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94A3B8; padding:28px;">No staff registrations found.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = items.map(item => {
+                    const submitted = item.created_at ? new Date(item.created_at).toLocaleString() : '-';
+                    const reasonHtml = item.status === 'rejected' && item.rejection_reason
+                        ? `<div class="reason-note">Reason: ${escapeHtml(item.rejection_reason)}</div>`
+                        : '';
+
+                    return `
+                        <tr>
+                            <td><strong>${escapeHtml(item.hospital_name)}</strong></td>
+                            <td>${escapeHtml(item.hospital_location)}</td>
+                            <td style="color:#94A3B8;">${escapeHtml(submitted)}</td>
+                            <td>
+                                <span class="status-pill ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
+                                ${reasonHtml}
+                            </td>
+                            <td>
+                                <div class="actions-cell">
+                                    <a href="/admin/staff-certificates/${item.id}" target="_blank" rel="noopener" class="metal-btn">
+                                        <i data-lucide="file-search" class="icon-xs"></i>
+                                        <span>View certificate</span>
+                                    </a>
+                                    ${item.status !== 'approved' ? `
+                                        <button type="button" class="metal-btn btn-approve" onclick="approveRegistration(${item.id})">
+                                            <i data-lucide="check" class="icon-xs"></i>
+                                            <span>Approve</span>
+                                        </button>
+                                    ` : ''}
+                                    ${item.status !== 'rejected' ? `
+                                        <button type="button" class="metal-btn btn-reject" onclick="openRejectModal(${item.id}, '${escapeHtml(item.hospital_name)}')">
+                                            <i data-lucide="x" class="icon-xs"></i>
+                                            <span>Reject</span>
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+                if (window.lucide) lucide.createIcons();
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#F87171; padding:28px;">Failed to load registrations.</td></tr>';
+            }
+        }
+
+        async function approveRegistration(id) {
+            try {
+                const resp = await fetch(`/api/admin/staff/${id}/approve`, {
+                    method: 'POST',
+                    credentials: 'include',
+                });
+                const data = await resp.json();
+                if (resp.ok && data.success) {
+                    showToast(data.message || 'Approved!', 'success');
+                    await loadRegistrations();
+                } else {
+                    showToast(data.message || 'Approval failed.', 'error');
+                }
+            } catch (err) {
+                showToast('Network error while approving.', 'error');
+            }
+        }
+
+        function openRejectModal(id, hospitalName) {
+            pendingRejectId = id;
+            document.getElementById('rejectModalSubtitle').textContent = `Provide a rejection reason for ${hospitalName}:`;
+            document.getElementById('rejectReasonInput').value = '';
+            document.getElementById('rejectModal').classList.add('open');
+        }
+
+        function closeRejectModal() {
+            pendingRejectId = null;
+            document.getElementById('rejectModal').classList.remove('open');
+        }
+
+        async function confirmReject() {
+            if (!pendingRejectId) return;
+            const reason = document.getElementById('rejectReasonInput').value.trim();
+            if (!reason) {
+                showToast('Please enter a rejection reason.', 'error');
+                return;
+            }
+            try {
+                const resp = await fetch(`/api/admin/staff/${pendingRejectId}/reject`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ reason }),
+                });
+                const data = await resp.json();
+                if (resp.ok && data.success) {
+                    closeRejectModal();
+                    showToast(data.message || 'Registration rejected.', 'success');
+                    await loadRegistrations();
+                } else {
+                    showToast(data.message || 'Rejection failed.', 'error');
+                }
+            } catch (err) {
+                showToast('Network error while rejecting.', 'error');
+            }
+        }
+
+        async function logout() {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+            window.location.href = '/auth.html';
+        }
+
+        window.addEventListener('load', () => {
+            if (window.lucide) lucide.createIcons();
+            loadRegistrations();
+        });
+    </script>
+</body>
+</html>

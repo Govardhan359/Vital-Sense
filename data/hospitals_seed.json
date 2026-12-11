@@ -1,0 +1,349 @@
+[
+  {
+    "name": "City Care Multispeciality Hospital",
+    "address": "14-2-88 Road No. 12, Banjara Hills, Hyderabad, TS 500034",
+    "city": "Hyderabad",
+    "latitude": 17.4126,
+    "longitude": 78.4398,
+    "phone": "+91-40-2335-4400",
+    "is_active": true,
+    "departments": [
+      {
+        "department": "General Medicine",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:00",
+        "opd_end_time": "17:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Cardiology",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri",
+        "opd_start_time": "09:30",
+        "opd_end_time": "16:30",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Orthopedics",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "10:00",
+        "opd_end_time": "17:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Pediatrics",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:00",
+        "opd_end_time": "14:00",
+        "slot_duration_minutes": 20,
+        "max_per_slot": 4
+      }
+    ]
+  },
+  {
+    "name": "Sunrise Heart & Neuro Institute",
+    "address": "Plot 45, Somajiguda Circle, Hyderabad, TS 500082",
+    "city": "Hyderabad",
+    "latitude": 17.4245,
+    "longitude": 78.4583,
+    "phone": "+91-40-2341-9000",
+    "is_active": true,
+    "departments": [
+      {
+        "department": "Cardiology",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "08:30",
+        "opd_end_time": "16:30",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Neurology",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri",
+        "opd_start_time": "09:30",
+        "opd_end_time": "16:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 2
+      },
+      {
+        "department": "General Medicine",
+        "opd_days": "Mon,Wed,Fri,Sat",
+        "opd_start_time": "10:00",
+        "opd_end_time": "17:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      }
+    ]
+  },
+  {
+    "name": "Apex Jubilee Medical Center",
+    "address": "8-2-293/82/A, Road No. 36, Jubilee Hills, Hyderabad, TS 500033",
+    "city": "Hyderabad",
+    "latitude": 17.4319,
+    "longitude": 78.4071,
+    "phone": "+91-40-2355-7788",
+    "is_active": true,
+    "departments": [
+      {
+        "department": "General Medicine",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:00",
+        "opd_end_time": "18:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Dermatology",
+        "opd_days": "Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "10:30",
+        "opd_end_time": "17:30",
+        "slot_duration_minutes": 20,
+        "max_per_slot": 3
+      },
+      {
+        "department": "ENT",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri",
+        "opd_start_time": "10:00",
+        "opd_end_time": "16:30",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Gynecology",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:30",
+        "opd_end_time": "16:30",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      }
+    ]
+  },
+  {
+    "name": "GreenView Women & Children Hospital",
+    "address": "22-B, Madhapur Main Road, HITEC City, Hyderabad, TS 500081",
+    "city": "Hyderabad",
+    "latitude": 17.4486,
+    "longitude": 78.3908,
+    "phone": "+91-40-4012-3300",
+    "is_active": true,
+    "departments": [
+      {
+        "department": "Pediatrics",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:00",
+        "opd_end_time": "17:00",
+        "slot_duration_minutes": 20,
+        "max_per_slot": 4
+      },
+      {
+        "department": "Gynecology",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:00",
+        "opd_end_time": "17:30",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Dermatology",
+        "opd_days": "Mon,Wed,Fri,Sat",
+        "opd_start_time": "11:00",
+        "opd_end_time": "17:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 2
+      }
+    ]
+  },
+  {
+    "name": "Deccan Ortho & Trauma Clinic",
+    "address": "6-3-1090, Begumpet Main Road, Hyderabad, TS 500016",
+    "city": "Hyderabad",
+    "latitude": 17.4435,
+    "longitude": 78.4669,
+    "phone": "+91-40-2776-5100",
+    "is_active": true,
+    "departments": [
+      {
+        "department": "Orthopedics",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:00",
+        "opd_end_time": "17:30",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "General Medicine",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri",
+        "opd_start_time": "09:30",
+        "opd_end_time": "16:30",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Neurology",
+        "opd_days": "Tue,Thu,Sat",
+        "opd_start_time": "10:00",
+        "opd_end_time": "15:30",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 2
+      }
+    ]
+  },
+  {
+    "name": "Metro General & ENT Polyclinic",
+    "address": "3-5-820, Himayatnagar Main Road, Hyderabad, TS 500029",
+    "city": "Hyderabad",
+    "latitude": 17.4018,
+    "longitude": 78.4865,
+    "phone": "+91-40-2322-6600",
+    "is_active": true,
+    "departments": [
+      {
+        "department": "General Medicine",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "08:30",
+        "opd_end_time": "17:30",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 4
+      },
+      {
+        "department": "ENT",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:30",
+        "opd_end_time": "16:30",
+        "slot_duration_minutes": 20,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Pediatrics",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri",
+        "opd_start_time": "10:00",
+        "opd_end_time": "16:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      }
+    ]
+  },
+  {
+    "name": "KIMS Eastside Specialty Hospital",
+    "address": "1-8-31, Minister Road, Secunderabad, TS 500003",
+    "city": "Secunderabad",
+    "latitude": 17.4399,
+    "longitude": 78.4983,
+    "phone": "+91-40-4488-5000",
+    "is_active": true,
+    "departments": [
+      {
+        "department": "Cardiology",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:00",
+        "opd_end_time": "17:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Neurology",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri",
+        "opd_start_time": "09:00",
+        "opd_end_time": "16:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Orthopedics",
+        "opd_days": "Mon,Wed,Fri,Sat",
+        "opd_start_time": "10:00",
+        "opd_end_time": "17:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "ENT",
+        "opd_days": "Tue,Thu,Sat",
+        "opd_start_time": "10:00",
+        "opd_end_time": "16:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      }
+    ]
+  },
+  {
+    "name": "Gachibowli Continental Care",
+    "address": "Plot 3, Financial District, Nanakramguda, Hyderabad, TS 500032",
+    "city": "Hyderabad",
+    "latitude": 17.4192,
+    "longitude": 78.3422,
+    "phone": "+91-40-6700-1122",
+    "is_active": true,
+    "departments": [
+      {
+        "department": "General Medicine",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:00",
+        "opd_end_time": "18:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Cardiology",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri",
+        "opd_start_time": "09:00",
+        "opd_end_time": "16:30",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Dermatology",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri",
+        "opd_start_time": "10:00",
+        "opd_end_time": "17:00",
+        "slot_duration_minutes": 20,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Gynecology",
+        "opd_days": "Mon,Wed,Fri,Sat",
+        "opd_start_time": "09:30",
+        "opd_end_time": "16:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      }
+    ]
+  },
+  {
+    "name": "Charminar Heritage Civic Hospital",
+    "address": "21-1-440, Afzal Gunj Main Road, Hyderabad, TS 500012",
+    "city": "Hyderabad",
+    "latitude": 17.3753,
+    "longitude": 78.4744,
+    "phone": "+91-40-2456-8899",
+    "is_active": true,
+    "departments": [
+      {
+        "department": "General Medicine",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "08:30",
+        "opd_end_time": "16:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 4
+      },
+      {
+        "department": "Pediatrics",
+        "opd_days": "Mon,Tue,Wed,Thu,Fri,Sat",
+        "opd_start_time": "09:00",
+        "opd_end_time": "15:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      },
+      {
+        "department": "Orthopedics",
+        "opd_days": "Mon,Tue,Thu,Fri",
+        "opd_start_time": "10:00",
+        "opd_end_time": "16:00",
+        "slot_duration_minutes": 30,
+        "max_per_slot": 3
+      }
+    ]
+  }
+]

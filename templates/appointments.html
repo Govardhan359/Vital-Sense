@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OP Appointments — Vital Sense</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-base: #05070f;
+            --card-bg: rgba(13, 17, 28, 0.75);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --card-border-glow: rgba(0, 217, 255, 0.35);
+            --cyan-glow: #00D9FF;
+            --emerald-glow: #10B981;
+            --rose-glow: #FF006E;
+            --text-main: #F8FAFC;
+            --text-muted: #94A3B8;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-base);
+            min-height: 100vh;
+            color: var(--text-main);
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Fixed Background WebGL Shader Canvas */
+        #webgl-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.75;
+        }
+
+        /* Top Navigation Bar (matches index.html) */
+        .navbar {
+            background: rgba(9, 11, 20, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 14px 28px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 217, 255, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .navbar-brand {
+            color: #FFFFFF;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            letter-spacing: -0.02em;
+        }
+
+        .navbar-brand .brand-logo-icon {
+            color: #00D9FF;
+            display: flex;
+            align-items: center;
+        }
+
+        .navbar-brand .brand-logo-text {
+            background: linear-gradient(135deg, #00D9FF 0%, #38BDF8 50%, #818CF8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-menu {
+            display: flex;
+            gap: 6px;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .nav-item {
+            padding: 8px 16px;
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid transparent;
+            border-radius: 9999px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.25s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: inherit;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .nav-item:hover {
+            color: #FFFFFF;
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .nav-item.active {
+            color: #FFFFFF;
+            background: rgba(0, 217, 255, 0.12);
+            border-color: rgba(0, 217, 255, 0.35);
+            box-shadow: 0 0 16px rgba(0, 217, 255, 0.2);
+        }
+
+        .navbar-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-pill-btn {
+            color: var(--text-main);
+            font-weight: 600;
+            font-size: 13px;
+            padding: 6px 14px 6px 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            text-decoration: none;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .user-pill-btn:hover {
+            background: rgba(0, 217, 255, 0.12);
+            border-color: rgba(0, 217, 255, 0.45);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 16px rgba(0, 217, 255, 0.2);
+            color: #FFFFFF;
+        }
+
+        .user-avatar-mini {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.35), rgba(16, 185, 129, 0.35));
+            border: 1px solid rgba(0, 217, 255, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #38BDF8;
+        }
+
+        .chevron-ind {
+            opacity: 0.5;
+            transition: transform 0.2s ease;
+        }
+
+        .user-pill-btn:hover .chevron-ind {
+            opacity: 1;
+            transform: translateX(2px);
+        }
+
+        .metal-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
+            color: #F1F5F9;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+
+        .metal-btn:hover:not(:disabled) {
+            background: linear-gradient(180deg, #334155 0%, #1E293B 100%);
+            border-color: rgba(255, 255, 255, 0.25);
+            transform: translateY(-1px);
+        }
+
+        .metal-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .metal-btn-danger {
+            background: linear-gradient(180deg, #991B1B 0%, #7F1D1D 100%);
+            border-color: rgba(239, 68, 68, 0.35);
+            color: #FEE2E2;
+        }
+
+        .metal-btn-danger:hover:not(:disabled) {
+            background: linear-gradient(180deg, #B91C1C 0%, #991B1B 100%);
+            border-color: rgba(239, 68, 68, 0.6);
+        }
+
+        .btn-logout {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, rgba(255, 0, 110, 0.2), rgba(239, 68, 68, 0.2));
+            border: 1px solid rgba(255, 0, 110, 0.4);
+            color: #FDA4AF;
+            border-radius: 9999px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 12px;
+            transition: all 0.25s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: inherit;
+        }
+
+        .btn-logout:hover {
+            background: linear-gradient(135deg, #FF006E 0%, #EF4444 100%);
+            color: #FFFFFF;
+            transform: translateY(-1px);
+            box-shadow: 0 0 20px rgba(255, 0, 110, 0.4);
+        }
+
+        /* Liquid Glass Button */
+        .liquid-btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            height: 46px;
+            padding: 0 28px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.2), rgba(16, 185, 129, 0.2));
+            color: #FFFFFF;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            overflow: hidden;
+            font-family: inherit;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 0 6px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.08),
+                        inset 3px 3px 0.5px -3px rgba(0,0,0,0.9),
+                        inset -3px -3px 0.5px -3px rgba(0,0,0,0.85),
+                        inset 1px 1px 1px -0.5px rgba(255,255,255,0.6),
+                        inset 0 0 6px 6px rgba(0,217,255,0.12),
+                        0 0 16px rgba(0, 217, 255, 0.25);
+            backdrop-filter: blur(12px);
+        }
+
+        .liquid-btn:hover:not(:disabled) {
+            transform: scale(1.02);
+            box-shadow: 0 0 25px rgba(0, 217, 255, 0.45), inset 0 0 10px 8px rgba(255,255,255,0.15);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .liquid-btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .liquid-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-full {
+            width: 100%;
+        }
+
+        /* Page Layout */
+        .page-container {
+            max-width: 1200px;
+            margin: 30px auto 0;
+            padding: 0 20px 60px;
+            position: relative;
+            z-index: 10;
+            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .page-header-card {
+            border: 1px solid #27272a;
+            border-radius: 22px;
+            padding: 8px;
+            background: rgba(9, 11, 19, 0.55);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 35px rgba(0, 217, 255, 0.06);
+            margin-bottom: 28px;
+        }
+
+        .page-header-inner {
+            border: 1px solid #27272a;
+            border-radius: 16px;
+            padding: 28px 28px;
+            background: radial-gradient(circle at 50% 0%, rgba(0, 217, 255, 0.1), transparent 70%);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .page-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            color: #FFFFFF;
+            margin-bottom: 6px;
+        }
+
+        .page-title span {
+            background: linear-gradient(135deg, #00D9FF 0%, #38BDF8 50%, #818CF8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .page-subtitle {
+            color: var(--text-muted);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 14px;
+            border-radius: 9999px;
+            background: rgba(0, 217, 255, 0.1);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            font-size: 12px;
+            font-weight: 600;
+            color: #38BDF8;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 217, 255, 0.03);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            margin-bottom: 24px;
+        }
+
+        .card:hover {
+            border-color: rgba(0, 217, 255, 0.25);
+            box-shadow: 0 16px 45px rgba(0, 0, 0, 0.6), 0 0 30px rgba(0, 217, 255, 0.08);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .card-title {
+            color: #FFFFFF;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: -0.01em;
+        }
+
+        .card-subtitle {
+            color: var(--text-muted);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        /* Location Inline Notice & Status Chip */
+        .location-inline-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: rgba(0, 217, 255, 0.07);
+            border: 1px solid rgba(0, 217, 255, 0.22);
+            margin-bottom: 18px;
+            font-size: 13px;
+            color: #CBD5E1;
+        }
+
+        .location-inline-bar.warning {
+            background: rgba(245, 158, 11, 0.1);
+            border-color: rgba(245, 158, 11, 0.35);
+            color: #FDE68A;
+        }
+
+        .location-inline-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            min-width: 220px;
+        }
+
+        .label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .label-row label {
+            margin-bottom: 0;
+        }
+
+        .loc-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 9px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .loc-chip.detecting {
+            background: rgba(0, 217, 255, 0.14);
+            color: #38BDF8;
+            border: 1px solid rgba(0, 217, 255, 0.3);
+        }
+
+        .loc-chip.detected {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34D399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
+        .loc-chip.blocked {
+            background: rgba(245, 158, 11, 0.15);
+            color: #FBBF24;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+        }
+
+        /* Forms */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group.full {
+            grid-column: 1 / -1;
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+            color: #CBD5E1;
+            font-weight: 500;
+            font-size: 13px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            background: rgba(10, 14, 26, 0.85);
+            border-radius: 10px;
+            font-size: 14px;
+            color: #F8FAFC;
+            font-family: inherit;
+            transition: all 0.25s ease;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #00D9FF;
+            box-shadow: 0 0 0 3px rgba(0, 217, 255, 0.15), 0 0 20px rgba(0, 217, 255, 0.18);
+            background: rgba(15, 23, 42, 0.95);
+        }
+
+        select:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        input[readonly] {
+            opacity: 0.75;
+            cursor: not-allowed;
+            background: rgba(15, 23, 42, 0.65);
+        }
+
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1) opacity(0.8);
+            cursor: pointer;
+        }
+
+        .hospital-empty-note {
+            display: none;
+            margin-top: 8px;
+            font-size: 12px;
+            color: #FBBF24;
+        }
+
+        .hospital-empty-note.visible {
+            display: block;
+        }
+
+        /* Distance Info Card */
+        .distance-card {
+            display: none;
+            grid-column: 1 / -1;
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.09), rgba(15, 23, 42, 0.8));
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            border-radius: 14px;
+            padding: 16px 18px;
+            margin-bottom: 16px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .distance-card.visible {
+            display: flex;
+        }
+
+        .distance-card-left {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            flex: 1;
+            min-width: 240px;
+        }
+
+        .distance-pin-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: rgba(0, 217, 255, 0.15);
+            border: 1px solid rgba(0, 217, 255, 0.35);
+            color: #00D9FF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .distance-headline {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            color: #FFFFFF;
+            margin-bottom: 4px;
+        }
+
+        .distance-address {
+            font-size: 13px;
+            color: #CBD5E1;
+            margin-bottom: 4px;
+        }
+
+        .distance-note {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        /* Time Slot Chips */
+        .slots-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 14px;
+            border-radius: 12px;
+            background: rgba(10, 14, 26, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            min-height: 64px;
+            align-items: center;
+        }
+
+        .slot-chip {
+            padding: 9px 15px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(15, 23, 42, 0.85);
+            color: #E2E8F0;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .slot-chip:hover:not(:disabled) {
+            border-color: rgba(0, 217, 255, 0.55);
+            color: #FFFFFF;
+            background: rgba(0, 217, 255, 0.14);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 217, 255, 0.18);
+        }
+
+        .slot-chip.selected {
+            border-color: #00D9FF;
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.28), rgba(56, 189, 248, 0.22));
+            color: #FFFFFF;
+            box-shadow: 0 0 18px rgba(0, 217, 255, 0.35);
+        }
+
+        .slot-chip:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+            background: rgba(15, 23, 42, 0.4);
+            border-color: rgba(255, 255, 255, 0.05);
+            text-decoration: line-through;
+        }
+
+        .slots-hint {
+            color: var(--text-muted);
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Appointment List Items (mirrors .med-item) */
+        .appt-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .appt-item {
+            background: rgba(15, 23, 42, 0.65);
+            padding: 18px 20px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-left: 4px solid #00D9FF;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            transition: all 0.25s ease;
+        }
+
+        .appt-item:hover {
+            border-color: rgba(0, 217, 255, 0.35);
+            transform: translateX(4px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .appt-item.status-cancelled {
+            border-left-color: #EF4444;
+            opacity: 0.78;
+        }
+
+        .appt-item.status-completed {
+            border-left-color: #10B981;
+        }
+
+        .appt-info {
+            flex: 1;
+        }
+
+        .appt-title-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 6px;
+        }
+
+        .appt-title-main {
+            font-weight: 700;
+            color: #38BDF8;
+            font-size: 16px;
+        }
+
+        .dept-pill {
+            background: rgba(0, 217, 255, 0.14);
+            color: #38BDF8;
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            padding: 2px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .status-pill {
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .status-pill.Pending {
+            background: rgba(245, 158, 11, 0.16);
+            color: #FBBF24;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+        }
+
+        .status-pill.Confirmed {
+            background: rgba(0, 217, 255, 0.16);
+            color: #38BDF8;
+            border: 1px solid rgba(0, 217, 255, 0.35);
+        }
+
+        .status-pill.Completed {
+            background: rgba(16, 185, 129, 0.16);
+            color: #34D399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
+        .status-pill.Cancelled {
+            background: rgba(239, 68, 68, 0.16);
+            color: #F87171;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+        }
+
+        .appt-details {
+            font-size: 13px;
+            color: var(--text-muted);
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .appt-details span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .appt-sub {
+            font-size: 12px;
+            color: #CBD5E1;
+            line-height: 1.4;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 38px 16px;
+            color: var(--text-muted);
+        }
+
+        .empty-state-icon {
+            margin-bottom: 12px;
+            opacity: 0.6;
+            color: #94A3B8;
+            display: flex;
+            justify-content: center;
+        }
+
+        .empty-state-title {
+            font-size: 16px;
+            margin-bottom: 6px;
+            color: #F1F5F9;
+            font-weight: 600;
+        }
+
+        .empty-state-text {
+            font-size: 13px;
+        }
+
+        /* Floating Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 84px;
+            right: 24px;
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 400px;
+            width: calc(100vw - 48px);
+            pointer-events: none;
+        }
+
+        .toast {
+            pointer-events: auto;
+            padding: 13px 16px;
+            border-radius: 12px;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 500;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+            animation: slideInRight 0.25s ease-out;
+        }
+
+        .toast.success {
+            background: rgba(6, 30, 24, 0.92);
+            color: #34D399;
+            border: 1px solid rgba(16, 185, 129, 0.45);
+        }
+
+        .toast.error {
+            background: rgba(35, 10, 16, 0.92);
+            color: #F87171;
+            border: 1px solid rgba(239, 68, 68, 0.45);
+        }
+
+        .toast-close {
+            margin-left: auto;
+            background: transparent;
+            border: none;
+            color: inherit;
+            cursor: pointer;
+            opacity: 0.7;
+            padding: 2px;
+        }
+
+        .toast-close:hover {
+            opacity: 1;
+        }
+
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .spin {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .icon-xs { width: 14px; height: 14px; stroke-width: 2; }
+        .icon-sm { width: 16px; height: 16px; stroke-width: 2; }
+        .icon-md { width: 20px; height: 20px; stroke-width: 2; }
+        .icon-lg { width: 26px; height: 26px; stroke-width: 2; }
+        .icon-xl { width: 42px; height: 42px; stroke-width: 1.75; }
+
+        @media (max-width: 860px) {
+            .navbar {
+                flex-direction: column;
+                gap: 12px;
+                padding: 12px 16px;
+            }
+            .nav-menu {
+                width: 100%;
+                overflow-x: auto;
+                justify-content: flex-start;
+            }
+            .navbar-right {
+                width: 100%;
+                justify-content: space-between;
+                flex-wrap: wrap;
+            }
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            .appt-item {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Live WebGL Three.js Wave Shader Canvas -->
+    <canvas id="webgl-bg"></canvas>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- Top Navigation Bar -->
+    <nav class="navbar">
+        <a href="/" class="navbar-brand">
+            <span class="brand-logo-icon"><i data-lucide="activity" class="icon-lg"></i></span>
+            <span class="brand-logo-text">Vital Sense</span>
+        </a>
+        <div class="nav-menu">
+            <a href="/" class="nav-item">
+                <i data-lucide="layout-dashboard" class="icon-sm"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="/" class="nav-item">
+                <i data-lucide="sparkles" class="icon-sm"></i>
+                <span>Wellness Hub</span>
+            </a>
+            <a href="/" class="nav-item">
+                <i data-lucide="pill" class="icon-sm"></i>
+                <span>Medicines</span>
+            </a>
+            <a href="/" class="nav-item">
+                <i data-lucide="line-chart" class="icon-sm"></i>
+                <span>Analytics</span>
+            </a>
+            <a href="/appointments" class="nav-item active">
+                <i data-lucide="stethoscope" class="icon-sm"></i>
+                <span>OP Appointments</span>
+            </a>
+        </div>
+        <div class="navbar-right">
+            <a href="/" id="userProfileBtn" class="user-pill-btn" title="Patient Profile, Emergency Contacts &amp; Settings">
+                <span class="user-avatar-mini"><i data-lucide="user" class="icon-xs"></i></span>
+                <span id="username">{{ patient_name }}</span>
+                <i data-lucide="chevron-right" class="icon-xs chevron-ind"></i>
+            </a>
+            <button class="metal-btn" onclick="downloadReport()">
+                <i data-lucide="file-text" class="icon-sm"></i>
+                <span>Export PDF</span>
+            </button>
+            <button class="btn-logout" onclick="logout()">
+                <i data-lucide="log-out" class="icon-sm"></i>
+                <span>Sign Out</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="page-container">
+        <!-- Header Card -->
+        <section class="page-header-card">
+            <div class="page-header-inner">
+                <div>
+                    <h1 class="page-title"><span>Book OP</span> Appointment</h1>
+                    <p class="page-subtitle">Choose a department, find nearby hospitals with open OPD timings, and reserve your slot.</p>
+                </div>
+                <div class="status-badge">
+                    <i data-lucide="calendar-check" class="icon-sm"></i>
+                    <span>Instant Outpatient Slot Confirmation</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Booking Form Card -->
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i data-lucide="calendar-plus" class="icon-md" style="color:#00D9FF;"></i>
+                        <span>Schedule Hospital Consultation</span>
+                    </h2>
+                    <p class="card-subtitle">Real-time OPD slot capacity with distance sorting and directions</p>
+                </div>
+            </div>
+
+            <!-- Clear inline geolocation message & retry control -->
+            <div id="locationNoticeBar" class="location-inline-bar">
+                <div class="location-inline-left">
+                    <i data-lucide="navigation" class="icon-sm" style="color:#00D9FF;flex-shrink:0;"></i>
+                    <span id="locationNoticeText">Allow location access to find hospitals near you.</span>
+                </div>
+                <button type="button" id="retryLocationBtn" class="metal-btn" onclick="requestUserLocation(true)" style="display:none; padding:6px 12px; font-size:12px;">
+                    <i data-lucide="locate-fixed" class="icon-xs"></i>
+                    <span>Use my location</span>
+                </button>
+            </div>
+
+            <form id="bookingForm" onsubmit="submitAppointment(event)" novalidate>
+                <div class="form-grid">
+                    <!-- Row 1: Department (left) | Hospital (right) -->
+                    <div class="form-group">
+                        <label for="departmentSelect">
+                            <i data-lucide="building-2" class="icon-xs"></i>
+                            Department
+                        </label>
+                        <select id="departmentSelect" required>
+                            <option value="">Select a department...</option>
+                            {% for dept in departments %}
+                            <option value="{{ dept }}">{{ dept }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="label-row">
+                            <label for="hospitalSelect">
+                                <i data-lucide="hospital" class="icon-xs"></i>
+                                Hospital
+                            </label>
+                            <span id="locationStatusChip" class="loc-chip detecting">
+                                <i data-lucide="loader-2" class="icon-xs spin"></i>
+                                <span>Detecting location...</span>
+                            </span>
+                        </div>
+                        <select id="hospitalSelect" required disabled>
+                            <option value="">Select a department first</option>
+                        </select>
+                        <div id="hospitalEmptyNote" class="hospital-empty-note">
+                            No hospitals found for this department near you
+                        </div>
+                    </div>
+
+                    <!-- Row 2: Preferred Date (left) | Patient Name (right) -->
+                    <div class="form-group">
+                        <label for="appointmentDate">
+                            <i data-lucide="calendar" class="icon-xs"></i>
+                            Preferred Date
+                        </label>
+                        <input type="date" id="appointmentDate" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="patientName">
+                            <i data-lucide="user-check" class="icon-xs"></i>
+                            Patient Name
+                        </label>
+                        <input type="text" id="patientName" value="{{ patient_name }}" readonly>
+                    </div>
+
+                    <!-- Distance Info Card (appears only after a hospital is selected) -->
+                    <div id="distanceCard" class="distance-card">
+                        <div class="distance-card-left">
+                            <div class="distance-pin-badge">
+                                <i data-lucide="map-pin" class="icon-md"></i>
+                            </div>
+                            <div>
+                                <div id="distanceHeadline" class="distance-headline"></div>
+                                <div id="distanceAddress" class="distance-address"></div>
+                                <div class="distance-note">Straight-line distance</div>
+                            </div>
+                        </div>
+                        <a id="getDirectionsBtn" href="#" target="_blank" rel="noopener noreferrer" class="metal-btn">
+                            <i data-lucide="map" class="icon-sm"></i>
+                            <span>Get Directions</span>
+                        </a>
+                    </div>
+
+                    <!-- Available Time Slots -->
+                    <div class="form-group full">
+                        <label>
+                            <i data-lucide="clock" class="icon-xs"></i>
+                            Available Time Slots
+                        </label>
+                        <div id="slotsContainer" class="slots-container">
+                            <span class="slots-hint">
+                                <i data-lucide="info" class="icon-sm" style="color:#38BDF8;"></i>
+                                Select a department, hospital, and date to view available OPD time slots.
+                            </span>
+                        </div>
+                        <input type="hidden" id="selectedTimeSlot" value="">
+                    </div>
+                </div>
+
+                <button type="submit" id="bookBtn" class="liquid-btn btn-full">
+                    <i data-lucide="check-circle" class="icon-sm"></i>
+                    <span id="bookBtnText">Book Appointment</span>
+                </button>
+            </form>
+        </section>
+
+        <!-- My Appointments Card -->
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i data-lucide="clipboard-list" class="icon-md" style="color:#00D9FF;"></i>
+                        <span>My Appointments</span>
+                    </h2>
+                    <p class="card-subtitle">Your upcoming and past outpatient consultations</p>
+                </div>
+                <button type="button" class="metal-btn" onclick="loadMyAppointments()">
+                    <i data-lucide="refresh-cw" class="icon-sm"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+
+            <div id="myAppointmentsList" class="appt-list">
+                <div class="empty-state">
+                    <div class="empty-state-icon">
+                        <i data-lucide="loader-2" class="icon-xl spin"></i>
+                    </div>
+                    <div class="empty-state-title">Loading appointments...</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // WebGL Three.js Wave Shader Background Script (identical to index.html)
+        (function initWebGLShader() {
+            const canvas = document.getElementById('webgl-bg');
+            if (!canvas || typeof THREE === 'undefined') return;
+
+            const scene = new THREE.Scene();
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setClearColor(new THREE.Color(0x05070f), 1.0);
+
+            const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, -1);
+
+            const uniforms = {
+                resolution: { value: [window.innerWidth, window.innerHeight] },
+                time: { value: 0.0 },
+                xScale: { value: 1.0 },
+                yScale: { value: 0.45 },
+                distortion: { value: 0.045 },
+            };
+
+            const vertexShader = `
+                attribute vec3 position;
+                void main() {
+                    gl_Position = vec4(position, 1.0);
+                }
+            `;
+
+            const fragmentShader = `
+                precision highp float;
+                uniform vec2 resolution;
+                uniform float time;
+                uniform float xScale;
+                uniform float yScale;
+                uniform float distortion;
+
+                void main() {
+                    vec2 p = (gl_FragCoord.xy * 2.0 - resolution) / min(resolution.x, resolution.y);
+                    float d = length(p) * distortion;
+                    float rx = p.x * (1.0 + d);
+                    float gx = p.x;
+                    float bx = p.x * (1.0 - d);
+
+                    float r = 0.045 / abs(p.y + sin((rx + time) * xScale) * yScale);
+                    float g = 0.045 / abs(p.y + sin((gx + time) * xScale) * yScale);
+                    float b = 0.065 / abs(p.y + sin((bx + time) * xScale) * yScale);
+
+                    gl_FragColor = vec4(r * 0.35, g * 0.75, b * 1.15, 1.0);
+                }
+            `;
+
+            const position = [
+                -1.0, -1.0, 0.0,
+                 1.0, -1.0, 0.0,
+                -1.0,  1.0, 0.0,
+                 1.0, -1.0, 0.0,
+                -1.0,  1.0, 0.0,
+                 1.0,  1.0, 0.0,
+            ];
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
+
+            const material = new THREE.RawShaderMaterial({
+                vertexShader,
+                fragmentShader,
+                uniforms,
+                side: THREE.DoubleSide,
+            });
+
+            scene.add(new THREE.Mesh(geometry, material));
+
+            function handleResize() {
+                const width = window.innerWidth;
+                const height = window.innerHeight;
+                renderer.setSize(width, height, false);
+                uniforms.resolution.value = [width, height];
+            }
+            handleResize();
+            window.addEventListener('resize', handleResize);
+
+            function animate() {
+                uniforms.time.value += 0.01;
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate);
+            }
+            animate();
+        })();
+
+        function refreshIcons() {
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            const icon = type === 'success' ? 'check-circle' : 'alert-circle';
+            toast.innerHTML = `
+                <i data-lucide="${icon}" class="icon-sm" style="flex-shrink:0;margin-top:1px;"></i>
+                <span></span>
+                <button type="button" class="toast-close" aria-label="Close">
+                    <i data-lucide="x" class="icon-xs"></i>
+                </button>
+            `;
+            toast.querySelector('span').textContent = message;
+            toast.querySelector('.toast-close').addEventListener('click', () => toast.remove());
+            container.appendChild(toast);
+            refreshIcons();
+
+            setTimeout(() => {
+                if (toast.parentNode) toast.remove();
+            }, 4500);
+        }
+
+        let userCoords = null; // { lat, lng } in memory only
+        let hospitalsCache = [];
+
+        function getLocalTodayIso() {
+            const now = new Date();
+            const offsetMs = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - offsetMs).toISOString().split('T')[0];
+        }
+
+        function setLocationUI(state, detailText) {
+            const chip = document.getElementById('locationStatusChip');
+            const bar = document.getElementById('locationNoticeBar');
+            const barText = document.getElementById('locationNoticeText');
+            const retryBtn = document.getElementById('retryLocationBtn');
+
+            if (state === 'detecting') {
+                chip.className = 'loc-chip detecting';
+                chip.innerHTML = '<i data-lucide="loader-2" class="icon-xs spin"></i><span>Detecting location...</span>';
+                bar.className = 'location-inline-bar';
+                barText.textContent = 'Allow location access to find hospitals near you.';
+                retryBtn.style.display = 'none';
+            } else if (state === 'detected') {
+                chip.className = 'loc-chip detected';
+                chip.innerHTML = '<i data-lucide="check-circle" class="icon-xs"></i><span>Location detected</span>';
+                bar.className = 'location-inline-bar';
+                barText.textContent = 'Location detected — hospitals are sorted from nearest to farthest.';
+                retryBtn.style.display = 'none';
+            } else {
+                chip.className = 'loc-chip blocked';
+                chip.innerHTML = '<i data-lucide="alert-triangle" class="icon-xs"></i><span>Location blocked</span>';
+                bar.className = 'location-inline-bar warning';
+                barText.textContent = detailText || 'Location access was denied or unavailable. Hospitals are listed alphabetically without distances.';
+                retryBtn.style.display = 'inline-flex';
+            }
+            refreshIcons();
+        }
+
+        function requestUserLocation(reloadCurrentDept = false) {
+            if (!navigator.geolocation) {
+                userCoords = null;
+                setLocationUI('blocked', 'Geolocation is not supported by your browser. Showing hospitals alphabetically.');
+                return;
+            }
+
+            setLocationUI('detecting');
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    userCoords = {
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude,
+                    };
+                    setLocationUI('detected');
+                    const dept = document.getElementById('departmentSelect').value;
+                    if (reloadCurrentDept && dept) {
+                        loadHospitalsByDepartment(dept);
+                    }
+                },
+                (err) => {
+                    userCoords = null;
+                    const msg = err && err.code === 1
+                        ? 'Location permission denied. Showing hospitals alphabetically without distances.'
+                        : 'Unable to detect your location. Showing hospitals alphabetically without distances.';
+                    setLocationUI('blocked', msg);
+                    const dept = document.getElementById('departmentSelect').value;
+                    if (reloadCurrentDept && dept) {
+                        loadHospitalsByDepartment(dept);
+                    }
+                },
+                { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+            );
+        }
+
+        async function loadUserInfo() {
+            try {
+                const resp = await fetch('/api/auth/status', { credentials: 'include' });
+                const data = await resp.json();
+                if (data.authenticated && data.user) {
+                    const displayName = data.user.full_name || data.user.username;
+                    document.getElementById('username').textContent = displayName;
+                    document.getElementById('patientName').value = displayName;
+                } else {
+                    window.location.href = '/auth.html';
+                }
+            } catch (err) {
+                console.error('Auth check failed:', err);
+            }
+        }
+
+        function hideDistanceCard() {
+            const card = document.getElementById('distanceCard');
+            card.classList.remove('visible');
+            document.getElementById('distanceHeadline').textContent = '';
+            document.getElementById('distanceAddress').textContent = '';
+            document.getElementById('getDirectionsBtn').href = '#';
+        }
+
+        function updateDistanceCard() {
+            const hospitalId = document.getElementById('hospitalSelect').value;
+            const hospital = hospitalsCache.find(h => String(h.id) === String(hospitalId));
+            if (!hospital) {
+                hideDistanceCard();
+                return;
+            }
+
+            const headlineEl = document.getElementById('distanceHeadline');
+            const addressEl = document.getElementById('distanceAddress');
+            const directionsBtn = document.getElementById('getDirectionsBtn');
+
+            if (hospital.distance_km !== undefined && hospital.distance_km !== null) {
+                headlineEl.textContent = `${hospital.name} is ${Number(hospital.distance_km).toFixed(1)} km from your location`;
+            } else {
+                headlineEl.textContent = `${hospital.name} (Distance unavailable — enable location)`;
+            }
+
+            addressEl.textContent = hospital.address;
+            directionsBtn.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(hospital.latitude)},${encodeURIComponent(hospital.longitude)}`;
+            document.getElementById('distanceCard').classList.add('visible');
+            refreshIcons();
+        }
+
+        function resetSlots(message) {
+            document.getElementById('selectedTimeSlot').value = '';
+            document.getElementById('slotsContainer').innerHTML = `
+                <span class="slots-hint">
+                    <i data-lucide="info" class="icon-sm" style="color:#38BDF8;"></i>
+                    ${escapeHtml(message)}
+                </span>
+            `;
+            refreshIcons();
+        }
+
+        async function loadHospitalsByDepartment(department) {
+            const hospitalSelect = document.getElementById('hospitalSelect');
+            const emptyNote = document.getElementById('hospitalEmptyNote');
+            emptyNote.classList.remove('visible');
+            hideDistanceCard();
+            resetSlots('Select a hospital and date to view available OPD time slots.');
+
+            if (!department) {
+                hospitalsCache = [];
+                hospitalSelect.innerHTML = '<option value="">Select a department first</option>';
+                hospitalSelect.disabled = true;
+                return;
+            }
+
+            hospitalSelect.disabled = true;
+            hospitalSelect.innerHTML = '<option value="">Loading hospitals...</option>';
+
+            try {
+                let url = `/api/appointments/hospitals?department=${encodeURIComponent(department)}`;
+                if (userCoords) {
+                    url += `&lat=${encodeURIComponent(userCoords.lat)}&lng=${encodeURIComponent(userCoords.lng)}`;
+                }
+
+                const resp = await fetch(url, { credentials: 'include' });
+                if (resp.status === 401) {
+                    window.location.href = '/auth.html';
+                    return;
+                }
+                const data = await resp.json();
+                hospitalsCache = data.hospitals || [];
+
+                if (!data.success || hospitalsCache.length === 0) {
+                    hospitalSelect.innerHTML = '<option value="">No hospitals found for this department near you</option>';
+                    hospitalSelect.disabled = true;
+                    emptyNote.classList.add('visible');
+                    return;
+                }
+
+                hospitalSelect.innerHTML = '<option value="">Select a hospital...</option>' +
+                    hospitalsCache.map(h => {
+                        const label = (h.distance_km !== undefined && h.distance_km !== null)
+                            ? `${h.name}, ${Number(h.distance_km).toFixed(1)} km away`
+                            : h.name;
+                        return `<option value="${h.id}">${escapeHtml(label)}</option>`;
+                    }).join('');
+                hospitalSelect.disabled = false;
+            } catch (err) {
+                hospitalSelect.innerHTML = '<option value="">Error loading hospitals</option>';
+                showToast('Failed to load hospitals for selected department.', 'error');
+            }
+        }
+
+        async function loadSlots() {
+            const department = document.getElementById('departmentSelect').value;
+            const hospitalId = document.getElementById('hospitalSelect').value;
+            const dateVal = document.getElementById('appointmentDate').value;
+            document.getElementById('selectedTimeSlot').value = '';
+
+            if (!department || !hospitalId || !dateVal) {
+                resetSlots('Select a department, hospital, and date to view available OPD time slots.');
+                return;
+            }
+
+            const container = document.getElementById('slotsContainer');
+            container.innerHTML = `
+                <span class="slots-hint">
+                    <i data-lucide="loader-2" class="icon-sm spin" style="color:#00D9FF;"></i>
+                    Checking OPD time slot availability...
+                </span>
+            `;
+            refreshIcons();
+
+            try {
+                const url = `/api/appointments/slots?hospital_id=${encodeURIComponent(hospitalId)}&department=${encodeURIComponent(department)}&date=${encodeURIComponent(dateVal)}`;
+                const resp = await fetch(url, { credentials: 'include' });
+                if (resp.status === 401) {
+                    window.location.href = '/auth.html';
+                    return;
+                }
+                const data = await resp.json();
+
+                if (!data.success) {
+                    resetSlots(data.message || 'Unable to load slots.');
+                    showToast(data.message || 'Unable to load slots.', 'error');
+                    return;
+                }
+
+                if (!data.available || !data.slots || data.slots.length === 0) {
+                    resetSlots(data.message || 'No OPD slots available for this date.');
+                    return;
+                }
+
+                container.innerHTML = data.slots.map(slot => {
+                    const disabled = !slot.available;
+                    let suffix = '';
+                    if (slot.already_booked) suffix = ' (Booked)';
+                    else if (slot.full) suffix = ' (Full)';
+                    else if (slot.past) suffix = ' (Passed)';
+
+                    return `
+                        <button
+                            type="button"
+                            class="slot-chip"
+                            data-slot="${escapeHtml(slot.time)}"
+                            ${disabled ? 'disabled' : ''}
+                            onclick="selectSlot(this, '${escapeHtml(slot.time)}')"
+                        >
+                            <i data-lucide="clock" class="icon-xs"></i>
+                            <span>${escapeHtml(slot.label)}${suffix}</span>
+                        </button>
+                    `;
+                }).join('');
+                refreshIcons();
+            } catch (err) {
+                resetSlots('Failed to fetch slots. Please try again.');
+                showToast('Connection error while fetching time slots.', 'error');
+            }
+        }
+
+        function selectSlot(btn, slotTime) {
+            document.querySelectorAll('.slot-chip').forEach(el => el.classList.remove('selected'));
+            btn.classList.add('selected');
+            document.getElementById('selectedTimeSlot').value = slotTime;
+        }
+
+        async function submitAppointment(event) {
+            event.preventDefault();
+
+            const department = document.getElementById('departmentSelect').value;
+            const hospitalId = document.getElementById('hospitalSelect').value;
+            const apptDate = document.getElementById('appointmentDate').value;
+            const timeSlot = document.getElementById('selectedTimeSlot').value;
+
+            if (!department) {
+                showToast('Please select a department.', 'error');
+                return;
+            }
+            if (!hospitalId) {
+                showToast('Please select a hospital.', 'error');
+                return;
+            }
+            if (!apptDate || apptDate < getLocalTodayIso()) {
+                showToast('Please select today or a future date.', 'error');
+                return;
+            }
+            if (!timeSlot) {
+                showToast('Please select an available time slot.', 'error');
+                return;
+            }
+
+            const bookBtn = document.getElementById('bookBtn');
+            const bookBtnText = document.getElementById('bookBtnText');
+            bookBtn.disabled = true;
+            bookBtnText.textContent = 'Booking Appointment...';
+
+            try {
+                const resp = await fetch('/api/appointments/book', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        hospital_id: Number(hospitalId),
+                        department: department,
+                        date: apptDate,
+                        time_slot: timeSlot,
+                    }),
+                });
+                const data = await resp.json();
+
+                if (resp.ok && data.success) {
+                    showToast(data.message || 'Appointment booked successfully!', 'success');
+                    document.getElementById('selectedTimeSlot').value = '';
+                    await Promise.all([loadSlots(), loadMyAppointments()]);
+                } else {
+                    showToast(data.message || 'Could not book appointment.', 'error');
+                    if (resp.status === 409) {
+                        await loadSlots();
+                    }
+                }
+            } catch (err) {
+                showToast('Network error while booking appointment.', 'error');
+            } finally {
+                bookBtn.disabled = false;
+                bookBtnText.textContent = 'Book Appointment';
+            }
+        }
+
+        async function loadMyAppointments() {
+            const listEl = document.getElementById('myAppointmentsList');
+            listEl.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">
+                        <i data-lucide="loader-2" class="icon-xl spin"></i>
+                    </div>
+                    <div class="empty-state-title">Loading your appointments...</div>
+                </div>
+            `;
+            refreshIcons();
+
+            try {
+                const resp = await fetch('/api/appointments/my', { credentials: 'include' });
+                if (resp.status === 401) {
+                    window.location.href = '/auth.html';
+                    return;
+                }
+                const data = await resp.json();
+                const items = data.appointments || [];
+
+                if (!data.success || items.length === 0) {
+                    listEl.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">
+                                <i data-lucide="calendar-x" class="icon-xl"></i>
+                            </div>
+                            <div class="empty-state-title">No OP appointments yet</div>
+                            <div class="empty-state-text">Book your first outpatient consultation using the form above.</div>
+                        </div>
+                    `;
+                    refreshIcons();
+                    return;
+                }
+
+                listEl.innerHTML = items.map(appt => {
+                    const statusClass = `status-${(appt.status || '').toLowerCase()}`;
+                    const titleText = appt.hospital_name || appt.doctor_name || 'OP Appointment';
+                    const subLines = [];
+                    if (appt.hospital_address) {
+                        subLines.push(`<div class="appt-sub"><i data-lucide="map-pin" class="icon-xs" style="vertical-align:middle;"></i> ${escapeHtml(appt.hospital_address)}</div>`);
+                    } else if (appt.reason) {
+                        subLines.push(`<div class="appt-sub"><strong>Reason:</strong> ${escapeHtml(appt.reason)}</div>`);
+                    }
+
+                    const cancelBtn = appt.can_cancel
+                        ? `<button type="button" class="metal-btn metal-btn-danger" onclick="cancelAppointment(${appt.id}, this)">
+                               <i data-lucide="x-circle" class="icon-xs"></i>
+                               <span>Cancel</span>
+                           </button>`
+                        : '';
+
+                    return `
+                        <div class="appt-item ${statusClass}">
+                            <div class="appt-info">
+                                <div class="appt-title-row">
+                                    <span class="appt-title-main">${escapeHtml(titleText)}</span>
+                                    ${appt.department ? `<span class="dept-pill">${escapeHtml(appt.department)}</span>` : ''}
+                                    <span class="status-pill ${escapeHtml(appt.status)}">${escapeHtml(appt.status)}</span>
+                                </div>
+                                <div class="appt-details">
+                                    <span><i data-lucide="calendar" class="icon-xs"></i> ${escapeHtml(appt.date)}</span>
+                                    <span><i data-lucide="clock" class="icon-xs"></i> ${escapeHtml(appt.time_label || appt.time_slot)}</span>
+                                </div>
+                                ${subLines.join('')}
+                            </div>
+                            <div>${cancelBtn}</div>
+                        </div>
+                    `;
+                }).join('');
+                refreshIcons();
+            } catch (err) {
+                listEl.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-title">Failed to load appointments</div>
+                        <div class="empty-state-text">Please refresh to try again.</div>
+                    </div>
+                `;
+                showToast('Error loading your appointments.', 'error');
+            }
+        }
+
+        async function cancelAppointment(appointmentId, btnEl) {
+            if (!confirm('Are you sure you want to cancel this OP appointment?')) {
+                return;
+            }
+
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.innerHTML = '<i data-lucide="loader-2" class="icon-xs spin"></i><span>Cancelling...</span>';
+                refreshIcons();
+            }
+
+            try {
+                const resp = await fetch(`/api/appointments/${appointmentId}/cancel`, {
+                    method: 'PATCH',
+                    credentials: 'include',
+                });
+                const data = await resp.json();
+
+                if (resp.ok && data.success) {
+                    showToast(data.message || 'Appointment cancelled.', 'success');
+                    await loadMyAppointments();
+                    if (document.getElementById('hospitalSelect').value && document.getElementById('appointmentDate').value) {
+                        await loadSlots();
+                    }
+                } else {
+                    showToast(data.message || 'Failed to cancel appointment.', 'error');
+                    if (btnEl) btnEl.disabled = false;
+                }
+            } catch (err) {
+                showToast('Connection error while cancelling appointment.', 'error');
+                if (btnEl) btnEl.disabled = false;
+            }
+        }
+
+        async function downloadReport() {
+            try {
+                const resp = await fetch('/api/export/pdf', { credentials: 'include' });
+                if (!resp.ok) {
+                    showToast('Failed to generate PDF report.', 'error');
+                    return;
+                }
+                const blob = await resp.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'VitalSense_Telemetry_Report.pdf';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch (err) {
+                showToast('Download failed.', 'error');
+            }
+        }
+
+        async function logout() {
+            try {
+                await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+                window.location.href = '/auth.html';
+            } catch (err) {
+                console.error('Logout error:', err);
+            }
+        }
+
+        window.addEventListener('load', async () => {
+            const dateInput = document.getElementById('appointmentDate');
+            const todayIso = getLocalTodayIso();
+            dateInput.min = todayIso;
+            dateInput.value = todayIso;
+
+            document.getElementById('departmentSelect').addEventListener('change', (e) => {
+                loadHospitalsByDepartment(e.target.value);
+            });
+
+            document.getElementById('hospitalSelect').addEventListener('change', () => {
+                updateDistanceCard();
+                loadSlots();
+            });
+
+            dateInput.addEventListener('change', () => {
+                loadSlots();
+            });
+
+            refreshIcons();
+            requestUserLocation(true);
+            await loadUserInfo();
+            await loadMyAppointments();
+        });
+    </script>
+</body>
+</html>
