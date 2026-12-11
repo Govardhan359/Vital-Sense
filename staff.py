@@ -69,6 +69,7 @@ PATIENT_ONLY_API_PREFIXES = (
     '/api/reminders/',
     '/api/chat',
     '/api/appointments/',
+    '/api/sos',
 )
 
 

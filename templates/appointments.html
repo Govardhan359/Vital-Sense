@@ -244,6 +244,33 @@
             box-shadow: 0 0 20px rgba(255, 0, 110, 0.4);
         }
 
+        .btn-sos {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, #DC2626 0%, #FF006E 100%);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #FFFFFF;
+            border-radius: 9999px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 12px;
+            font-family: inherit;
+            transition: all 0.25s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 0 18px rgba(239, 68, 68, 0.45);
+        }
+
+        .btn-sos:hover:not(:disabled) {
+            transform: translateY(-1px) scale(1.03);
+            box-shadow: 0 0 26px rgba(255, 0, 110, 0.7);
+        }
+
+        .btn-sos:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
         /* Liquid Glass Button */
         .liquid-btn {
             position: relative;
@@ -953,6 +980,10 @@
                 <span id="username">{{ patient_name }}</span>
                 <i data-lucide="chevron-right" class="icon-xs chevron-ind"></i>
             </a>
+            <button type="button" id="sosBtn" class="btn-sos" onclick="triggerSOS()">
+                <i data-lucide="siren" class="icon-sm"></i>
+                <span>Send SOS</span>
+            </button>
             <button class="metal-btn" onclick="downloadReport()">
                 <i data-lucide="file-text" class="icon-sm"></i>
                 <span>Export PDF</span>
@@ -1790,5 +1821,6 @@
             setInterval(syncAppointmentView, 15000);
         });
     </script>
+    <script src="/static/sos.js"></script>
 </body>
 </html>

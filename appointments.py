@@ -26,6 +26,7 @@ User = _app_module.User
 login_required = _app_module.login_required
 send_email_async = _app_module.send_email_async
 send_sms_async = _app_module.send_sms_async
+send_telegram_alert_async = getattr(_app_module, 'send_telegram_alert_async', None)
 
 appointments_bp = Blueprint('appointments', __name__)
 
@@ -303,6 +304,23 @@ def send_hospital_appointment_confirmation(user, hospital, department, appointme
             send_email_async(user.email, subject, html)
     except Exception as e:
         print(f"[WARN] Appointment email notification skipped/failed: {e}")
+
+    try:
+        if send_telegram_alert_async is not None:
+            import html as _html
+            tg_msg = (
+                f"🏥 <b>OP APPOINTMENT CONFIRMED</b>\n\n"
+                f"• <b>Patient:</b> {_html.escape(patient_name)}\n"
+                f"• <b>Hospital:</b> {_html.escape(hospital.name)}\n"
+                f"• <b>Address:</b> {_html.escape(hospital.address)}\n"
+                f"• <b>Department:</b> {_html.escape(department)}\n"
+                f"• <b>Date:</b> {_html.escape(date_str)}\n"
+                f"• <b>Time:</b> {_html.escape(time_label)}\n"
+                f"• <b>Status:</b> {_html.escape(str(appointment.status))}"
+            )
+            send_telegram_alert_async(tg_msg)
+    except Exception as e:
+        print(f"[WARN] Appointment Telegram notification skipped/failed: {e}")
 
     try:
         if (not settings or settings.sms_enabled) and user.phone:

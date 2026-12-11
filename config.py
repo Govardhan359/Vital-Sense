@@ -32,6 +32,13 @@ class Config:
 		'FROM_EMAIL': os.getenv('FROM_EMAIL')
 	}
 
+	# Resend Email API (used automatically when RESEND_API_KEY is set)
+	RESEND_CONFIG = {
+		'API_URL': os.getenv('RESEND_API_URL', 'https://api.resend.com/emails'),
+		'API_KEY': os.getenv('RESEND_API_KEY'),
+		'FROM_EMAIL': os.getenv('RESEND_FROM_EMAIL') or os.getenv('FROM_EMAIL') or 'onboarding@resend.dev'
+	}
+
 	# Twilio
 	TWILIO_CONFIG = {
 		'ACCOUNT_SID': os.getenv('TWILIO_ACCOUNT_SID'),

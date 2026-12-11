@@ -9,11 +9,18 @@
     h1{color:#00D9FF}
     .goal{background:#1A1F3A;padding:16px;border-radius:10px;border:1px solid #2A2F4A;margin-bottom:10px}
     a.back{color:#00D9FF;text-decoration:none;margin-bottom:12px;display:inline-block}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+    .btn-sos{padding:8px 16px;background:linear-gradient(135deg,#DC2626 0%,#FF006E 100%);border:1px solid rgba(255,255,255,0.28);color:#fff;border-radius:9999px;cursor:pointer;font-weight:700;font-size:12px;box-shadow:0 0 18px rgba(239,68,68,0.45)}
+    .sos-status{display:none;padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:13px}
   </style>
 </head>
 <body>
   <div class="container">
-    <a class="back" href="/">← Back to Dashboard</a>
+    <div class="topbar">
+      <a class="back" href="/" style="margin-bottom:0">← Back to Dashboard</a>
+      <button type="button" id="sosBtn" class="btn-sos" onclick="triggerSOS()">Send SOS</button>
+    </div>
+    <div id="sosStatus" class="sos-status"></div>
     <h1>Personalized Health Goals</h1>
     <div id="goalsContainer">Loading...</div>
     <hr style="margin:20px 0; border-color:#2A2F4A">
@@ -57,6 +64,7 @@
     }
     window.addEventListener('load', loadGoals);
   </script>
+  <script src="/static/sos.js"></script>
   <script src="/static/wellness_chat.js"></script>
 </body>
 </html>

@@ -21,7 +21,10 @@ import requests
 from openai import OpenAI
 import re
 import io
-from threading import Thread
+from concurrent.futures import ThreadPoolExecutor
+from threading import Thread, Lock
+import html as html_escape
+import math
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -61,8 +64,9 @@ CORS(app, supports_credentials=True, origins=[
     'http://127.0.0.1:5000'
 ])
 
-# Use Config values for email/Twilio/Telegram
+# Use Config values for email/Resend/Twilio/Telegram
 EMAIL_CONFIG = Config.EMAIL_CONFIG
+RESEND_CONFIG = Config.RESEND_CONFIG
 TWILIO_CONFIG = Config.TWILIO_CONFIG
 TELEGRAM_CONFIG = Config.TELEGRAM_CONFIG
 # OpenAI config (read from environment) and client for v1 library
@@ -164,14 +168,47 @@ def debug_email():
         "port": EMAIL_CONFIG.get('SMTP_PORT'),
         "user_configured": bool(EMAIL_CONFIG.get('SMTP_USERNAME')),
         "pass_configured": bool(EMAIL_CONFIG.get('SMTP_PASSWORD')),
-        "from_email": EMAIL_CONFIG.get('FROM_EMAIL')
+        "from_email": EMAIL_CONFIG.get('FROM_EMAIL'),
+        "resend_configured": bool(RESEND_CONFIG.get('API_KEY')),
+        "resend_url": RESEND_CONFIG.get('API_URL'),
+        "resend_from_email": RESEND_CONFIG.get('FROM_EMAIL')
     })
 
 def send_email(to_email, subject, html_content):
-    """Send email using SMTP"""
+    """Send email using Resend API (when RESEND_API_KEY is configured) or SMTP."""
+    resend_key = (RESEND_CONFIG.get('API_KEY') or '').strip()
+    if resend_key:
+        resend_url = (RESEND_CONFIG.get('API_URL') or 'https://api.resend.com/emails').strip()
+        resend_from = (RESEND_CONFIG.get('FROM_EMAIL') or 'onboarding@resend.dev').strip()
+        try:
+            resp = requests.post(
+                resend_url,
+                headers={
+                    'Authorization': f'Bearer {resend_key}',
+                    'Content-Type': 'application/json',
+                },
+                json={
+                    'from': resend_from,
+                    'to': [to_email],
+                    'subject': subject,
+                    'html': html_content,
+                },
+                timeout=10,
+            )
+            if 200 <= resp.status_code < 300:
+                print(f"[OK] Resend email sent to {to_email}")
+                return True
+            print(f"[ERROR] Resend API error ({resp.status_code}) for {to_email}: {resp.text}")
+        except Exception as e:
+            print(f"[ERROR] Resend request failed for {to_email}: {str(e)}")
+
+        # Fall back to SMTP only if SMTP credentials are also configured
+        if not (EMAIL_CONFIG.get('SMTP_USERNAME') and EMAIL_CONFIG.get('SMTP_PASSWORD') and EMAIL_CONFIG.get('FROM_EMAIL')):
+            return False
+
     # Guard: check credentials are configured before attempting SMTP
     if not EMAIL_CONFIG.get('SMTP_USERNAME') or not EMAIL_CONFIG.get('SMTP_PASSWORD') or not EMAIL_CONFIG.get('FROM_EMAIL'):
-        print(f"[ERROR] Email NOT sent to {to_email} — SMTP credentials missing in .env file!")
+        print(f"[ERROR] Email NOT sent to {to_email} — neither RESEND_API_KEY nor SMTP credentials configured in .env!")
         print(f"   SMTP_USERNAME={EMAIL_CONFIG.get('SMTP_USERNAME')!r}")
         print(f"   SMTP_PASSWORD={'***set***' if EMAIL_CONFIG.get('SMTP_PASSWORD') else None!r}")
         print(f"   FROM_EMAIL={EMAIL_CONFIG.get('FROM_EMAIL')!r}")
@@ -196,6 +233,19 @@ def send_email(to_email, subject, html_content):
         print(f"[ERROR] Email error sending to {to_email}: {str(e)}")
         return False
 
+def is_resend_configured():
+    """Return True when Resend API key is configured in .env."""
+    return bool((RESEND_CONFIG.get('API_KEY') or '').strip())
+
+def is_email_configured():
+    """Return True when either Resend or SMTP credentials are configured."""
+    smtp_ok = bool(
+        (EMAIL_CONFIG.get('SMTP_USERNAME') or '').strip()
+        and (EMAIL_CONFIG.get('SMTP_PASSWORD') or '').strip()
+        and (EMAIL_CONFIG.get('FROM_EMAIL') or '').strip()
+    )
+    return is_resend_configured() or smtp_ok
+
 def send_email_async(to_email, subject, html_content):
     """Send email asynchronously"""
     try:
@@ -207,8 +257,19 @@ def send_email_async(to_email, subject, html_content):
 
 # ============ SMS FUNCTIONS ============
 
+def is_sms_configured():
+    """Return True when Twilio credentials are configured in .env."""
+    return bool(
+        (TWILIO_CONFIG.get('ACCOUNT_SID') or '').strip()
+        and (TWILIO_CONFIG.get('AUTH_TOKEN') or '').strip()
+        and (TWILIO_CONFIG.get('PHONE_NUMBER') or '').strip()
+    )
+
 def send_sms(to_phone, message):
     """Send SMS using Twilio"""
+    if not is_sms_configured():
+        print(f"[ERROR] SMS NOT sent to {to_phone} — Twilio credentials missing in .env file!")
+        return False
     try:
         twilio_client = Client(TWILIO_CONFIG['ACCOUNT_SID'], TWILIO_CONFIG['AUTH_TOKEN'])
         twilio_client.messages.create(
@@ -233,55 +294,134 @@ def send_sms_async(to_phone, message):
 
 # ============ TELEGRAM FUNCTIONS ============
 
-def send_telegram_alert(message):
-    """Send alert message via Telegram Bot API"""
+def _get_telegram_bot_token():
+    """Return the configured Telegram bot token from config/env."""
+    return (TELEGRAM_CONFIG.get('BOT_TOKEN') or os.getenv('TELEGRAM_BOT_TOKEN') or '').strip()
+
+def is_telegram_configured():
+    """Return True when TELEGRAM_BOT_TOKEN is configured."""
+    return bool(_get_telegram_bot_token())
+
+def _extract_telegram_chat_ids(bot_token):
+    """Collect configured chat IDs and any chat IDs discovered from bot updates."""
+    chat_ids = []
+    seen = set()
+
+    def _add_cid(val):
+        s = str(val).strip()
+        if s and s not in seen:
+            seen.add(s)
+            chat_ids.append(s)
+
+    env_chat_id = (TELEGRAM_CONFIG.get('CHAT_ID') or os.getenv('TELEGRAM_CHAT_ID') or '').strip()
+    if env_chat_id:
+        for part in env_chat_id.split(','):
+            _add_cid(part)
+
     try:
-        bot_token = TELEGRAM_CONFIG.get('BOT_TOKEN') or os.getenv('TELEGRAM_BOT_TOKEN', '8799285408:AAHo9D-K8on_v7pjLS0NucQGZz346KNqdYc')
-        if not bot_token:
-            print("⚠️ Telegram bot token missing.")
-            return False
-            
-        chat_ids = set()
-        env_chat_id = TELEGRAM_CONFIG.get('CHAT_ID') or os.getenv('TELEGRAM_CHAT_ID')
-        if env_chat_id and env_chat_id.strip():
-            chat_ids.add(env_chat_id.strip())
+        url = f"https://api.telegram.org/bot{bot_token}/getUpdates"
+        res = requests.get(url, timeout=5).json()
+        if res.get('ok') and res.get('result'):
+            for item in res['result']:
+                for key in ('message', 'edited_message', 'channel_post'):
+                    chat = (item.get(key) or {}).get('chat')
+                    if chat and chat.get('id') is not None:
+                        _add_cid(chat['id'])
+                cb_msg = (item.get('callback_query') or {}).get('message') or {}
+                if cb_msg.get('chat', {}).get('id') is not None:
+                    _add_cid(cb_msg['chat']['id'])
+                member_chat = (item.get('my_chat_member') or {}).get('chat') or {}
+                if member_chat.get('id') is not None:
+                    _add_cid(member_chat['id'])
+    except Exception as e:
+        print(f"⚠️ Telegram getUpdates check error: {e}")
 
-        # Discover chat_ids from users who interacted with the bot
-        try:
-            url = f"https://api.telegram.org/bot{bot_token}/getUpdates"
-            res = requests.get(url, timeout=5).json()
-            if res.get('ok') and res.get('result'):
-                for item in res['result']:
-                    if 'message' in item and 'chat' in item['message']:
-                        chat_ids.add(str(item['message']['chat']['id']))
-        except Exception as e:
-            print(f"⚠️ Telegram getUpdates check error: {e}")
+    return chat_ids
 
+def _get_telegram_bot_handle(bot_token):
+    """Best-effort lookup of the Telegram bot @username for helpful guidance."""
+    try:
+        res = requests.get(f"https://api.telegram.org/bot{bot_token}/getMe", timeout=4).json()
+        uname = (res.get('result') or {}).get('username')
+        if uname:
+            return f"@{uname}"
+    except Exception:
+        pass
+    return "your Telegram bot"
+
+def send_telegram_alert_detailed(message):
+    """Send alert message via Telegram Bot API to all configured/discovered chats in parallel."""
+    bot_token = _get_telegram_bot_token()
+    if not bot_token:
+        print("⚠️ Telegram bot token missing.")
+        return {
+            'success': False,
+            'sent_count': 0,
+            'chat_ids': [],
+            'error': 'TELEGRAM_BOT_TOKEN is not configured in .env.',
+        }
+
+    try:
+        chat_ids = _extract_telegram_chat_ids(bot_token)
         if not chat_ids:
-            print("⚠️ No Telegram chat_id found. Please send a message or /start to @vital_sense_monitor_bot on Telegram!")
-            return False
+            bot_handle = _get_telegram_bot_handle(bot_token)
+            msg = f"No Telegram chat_id found. Send /start to {bot_handle} on Telegram or set TELEGRAM_CHAT_ID in .env."
+            print(f"⚠️ {msg}")
+            return {
+                'success': False,
+                'sent_count': 0,
+                'chat_ids': [],
+                'error': msg,
+            }
 
-        success = False
-        for cid in chat_ids:
+        send_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+
+        def _send_to_chat(cid):
             try:
-                send_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
                 payload = {
                     'chat_id': cid,
                     'text': message,
                     'parse_mode': 'HTML'
                 }
-                res = requests.post(send_url, json=payload, timeout=5).json()
+                res = requests.post(send_url, json=payload, timeout=8).json()
                 if res.get('ok'):
                     print(f"✈️ Telegram alert message sent to chat_id: {cid}")
-                    success = True
-                else:
-                    print(f"❌ Telegram sendMessage API response error for {cid}: {res}")
+                    return True, cid, None
+                err = res.get('description') or str(res)
+                print(f"❌ Telegram sendMessage API response error for {cid}: {res}")
+                return False, cid, err
             except Exception as ex:
                 print(f"❌ Telegram send exception for {cid}: {ex}")
-        return success
+                return False, cid, str(ex)
+
+        sent_cids = []
+        last_err = None
+        max_workers = min(len(chat_ids), 8)
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            for ok, cid, err in pool.map(_send_to_chat, chat_ids):
+                if ok:
+                    sent_cids.append(cid)
+                elif err:
+                    last_err = err
+
+        return {
+            'success': len(sent_cids) > 0,
+            'sent_count': len(sent_cids),
+            'chat_ids': sent_cids,
+            'error': None if sent_cids else (last_err or 'Telegram sendMessage failed.'),
+        }
     except Exception as e:
         print(f"❌ Telegram alert error: {e}")
-        return False
+        return {
+            'success': False,
+            'sent_count': 0,
+            'chat_ids': [],
+            'error': str(e),
+        }
+
+def send_telegram_alert(message):
+    """Send alert message via Telegram Bot API"""
+    return send_telegram_alert_detailed(message)['success']
 
 def send_telegram_alert_async(message):
     """Send Telegram alert asynchronously"""
@@ -342,86 +482,85 @@ def send_medicine_reminder(user, medication):
         send_sms_async(user.phone, sms_message)
 
 def send_emergency_alert(user, vitals, alerts):
-    """Automatically send health alert email directly to the user's registered email address"""
-    if not user or not user.email:
-        print("❌ Cannot send health alert email: Registered user email missing.")
+    """Automatically send health alert notifications via Resend email and Telegram Bot in parallel."""
+    if not user:
+        print("❌ Cannot send health alert: User missing.")
         return
-    
-    subject = "🚨 Vital Sense: Health Alert Notification"
-    
-    alert_list_html = ''.join([
-        f'<li style="margin-bottom: 8px; color: {"#d9534f" if alert["level"] == "CRITICAL" else "#f0ad4e"}; font-weight: bold;">{alert["message"]}</li>'
-        for alert in alerts
-    ])
-    
+
     timestamp_str = vitals.timestamp.strftime('%Y-%m-%d %H:%M:%S') if getattr(vitals, 'timestamp', None) else 'Just now'
-    
-    html = f"""
-    <html>
-    <body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f4;">
-        <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 30px; border-radius: 10px; border-left: 5px solid #FF4D4D;">
-            <h2 style="color: #FF4D4D; margin-top: 0;">🚨 AUTOMATED HEALTH ALERT</h2>
-            <p>Hi <strong>{user.full_name or user.username}</strong>,</p>
-            <p>Your logged health metrics are out of normal range. Here are the detected alerts:</p>
-            
-            <div style="background-color: #fff5f5; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #ffe0e0;">
-                <ul style="padding-left: 20px; margin: 0;">
-                    {alert_list_html}
-                </ul>
-            </div>
+    patient_name = html_escape.escape(user.full_name or user.username or 'Patient')
 
-            <div style="background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                <p style="margin: 4px 0;"><strong>Heart Rate:</strong> {vitals.heart_rate} bpm <span style="color: #888;">(Normal: 60-100 bpm)</span></p>
-                <p style="margin: 4px 0;"><strong>SpO2:</strong> {vitals.spo2}% <span style="color: #888;">(Normal: 95-100%)</span></p>
-                <p style="margin: 4px 0;"><strong>Stress Level:</strong> {vitals.stress_level}/10 <span style="color: #888;">(Normal: 1-5)</span></p>
-                <p style="margin: 4px 0; color: #777; font-size: 12px;"><strong>Logged At:</strong> {timestamp_str}</p>
-            </div>
-
-            <p style="color: #FF4D4D; font-weight: bold;">⚠️ Please take necessary precautions and consult a medical professional if you feel unwell.</p>
-            <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
-            <p style="color: #999; font-size: 12px; margin-bottom: 0;">This is an automated health alert sent directly to your registered email address ({user.email}).</p>
-        </div>
-    </body>
-    </html>
-    """
-    
-    # Send email automatically to user's registered email + system alert mailbox (vitalsense.alerts@gmail.com)
-    target_emails = set()
-    if user and user.email and user.email.strip():
-        target_emails.add(user.email.strip())
-    if EMAIL_CONFIG.get('FROM_EMAIL') and EMAIL_CONFIG['FROM_EMAIL'].strip():
-        target_emails.add(EMAIL_CONFIG['FROM_EMAIL'].strip())
-        
-    for recipient in target_emails:
-        send_email_async(recipient, subject, html)
-        print(f"📧 Health alert email sent to: {recipient}")
-    
-    # Format & Send Telegram Bot Notification
+    # 1. Start Telegram Bot notification immediately in parallel thread
     telegram_msg = f"🚨 <b>VITAL SENSE HEALTH ALERT</b> 🚨\n\n"
-    telegram_msg += f"Hi <b>{user.full_name or user.username}</b>,\n"
+    telegram_msg += f"Hi <b>{patient_name}</b>,\n"
     telegram_msg += f"Your logged health metrics are out of normal range:\n\n"
     telegram_msg += f"• <b>Heart Rate:</b> {vitals.heart_rate} bpm (Normal: 60-100 bpm)\n"
     telegram_msg += f"• <b>SpO2:</b> {vitals.spo2}% (Normal: 95-100%)\n"
     telegram_msg += f"• <b>Stress Level:</b> {vitals.stress_level}/10 (Normal: 1-5)\n\n"
     telegram_msg += f"<b>Detected Alerts:</b>\n"
     for alert in alerts:
-        telegram_msg += f"• {alert['message']}\n"
+        telegram_msg += f"• {html_escape.escape(alert['message'])}\n"
     telegram_msg += f"\n⚠️ Please take necessary precautions and consult a doctor if unwell."
-
     send_telegram_alert_async(telegram_msg)
-    
-    # SMS to user if phone number exists
+
+    # 2. Send Resend / email alert to user's registered email + FROM_EMAIL
+    target_emails = set()
+    if user.email and user.email.strip():
+        target_emails.add(user.email.strip())
+    if EMAIL_CONFIG.get('FROM_EMAIL') and EMAIL_CONFIG['FROM_EMAIL'].strip():
+        target_emails.add(EMAIL_CONFIG['FROM_EMAIL'].strip())
+
+    if target_emails:
+        subject = "🚨 Vital Sense: Health Alert Notification"
+        alert_list_html = ''.join([
+            f'<li style="margin-bottom: 8px; color: {"#d9534f" if alert["level"] == "CRITICAL" else "#f0ad4e"}; font-weight: bold;">{alert["message"]}</li>'
+            for alert in alerts
+        ])
+        html = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f4;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 30px; border-radius: 10px; border-left: 5px solid #FF4D4D;">
+                <h2 style="color: #FF4D4D; margin-top: 0;">🚨 AUTOMATED HEALTH ALERT</h2>
+                <p>Hi <strong>{patient_name}</strong>,</p>
+                <p>Your logged health metrics are out of normal range. Here are the detected alerts:</p>
+                
+                <div style="background-color: #fff5f5; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #ffe0e0;">
+                    <ul style="padding-left: 20px; margin: 0;">
+                        {alert_list_html}
+                    </ul>
+                </div>
+
+                <div style="background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                    <p style="margin: 4px 0;"><strong>Heart Rate:</strong> {vitals.heart_rate} bpm <span style="color: #888;">(Normal: 60-100 bpm)</span></p>
+                    <p style="margin: 4px 0;"><strong>SpO2:</strong> {vitals.spo2}% <span style="color: #888;">(Normal: 95-100%)</span></p>
+                    <p style="margin: 4px 0;"><strong>Stress Level:</strong> {vitals.stress_level}/10 <span style="color: #888;">(Normal: 1-5)</span></p>
+                    <p style="margin: 4px 0; color: #777; font-size: 12px;"><strong>Logged At:</strong> {timestamp_str}</p>
+                </div>
+
+                <p style="color: #FF4D4D; font-weight: bold;">⚠️ Please take necessary precautions and consult a medical professional if you feel unwell.</p>
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+                <p style="color: #999; font-size: 12px; margin-bottom: 0;">This is an automated health alert sent directly to your registered email address ({user.email or 'N/A'}).</p>
+            </div>
+        </body>
+        </html>
+        """
+        for recipient in target_emails:
+            send_email_async(recipient, subject, html)
+            print(f"📧 Health alert email sent to: {recipient}")
+    else:
+        print("⚠️ No registered user email found for email alert.")
+
+    # Optional Twilio SMS to user if configured
     settings = user.notification_settings
-    if (not settings or settings.sms_enabled) and user.phone:
+    if is_sms_configured() and (not settings or settings.sms_enabled) and user.phone:
         first_alert = alerts[0]['message'] if alerts else 'Vitals out of range'
         sms_message = f"🚨 HEALTH ALERT: HR={vitals.heart_rate}, SpO2={vitals.spo2}%. {first_alert}"
         send_sms_async(user.phone, sms_message)
 
-    # SMS & Email to emergency contacts (Doctor / Family Member)
+    # Emergency contacts (Email + optional Twilio SMS)
     try:
         emergency_contacts = EmergencyContact.query.filter_by(user_id=user.id).all()
         for contact in emergency_contacts:
-            # Email to Emergency Contact (Family Doctor / Family Member)
             if contact.email and contact.email.strip():
                 contact_subject = f"🚨 URGENT: Health Alert for Patient {user.full_name or user.username}"
                 contact_html = f"""
@@ -430,7 +569,7 @@ def send_emergency_alert(user, vitals, alerts):
                     <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 30px; border-radius: 10px; border-left: 5px solid #FF4D4D;">
                         <h2 style="color: #FF4D4D;">🚨 EMERGENCY HEALTH ALERT FOR PATIENT</h2>
                         <p>Dear <strong>{contact.name}</strong> ({contact.relation or 'Emergency Contact'}),</p>
-                        <p>This is an automated emergency alert regarding patient <strong>{user.full_name or user.username}</strong>.</p>
+                        <p>This is an automated emergency alert regarding patient <strong>{patient_name}</strong>.</p>
                         <p><strong>Critical health metrics have exceeded normal ranges:</strong></p>
                         <div style="background-color: #fff5f5; padding: 15px; border-radius: 5px; margin: 20px 0;">
                             <p><strong>Heart Rate:</strong> {vitals.heart_rate} bpm (Normal: 60-100 bpm)</p>
@@ -438,7 +577,7 @@ def send_emergency_alert(user, vitals, alerts):
                             <p><strong>Stress Level:</strong> {vitals.stress_level}/10 (Normal: 1-5)</p>
                             <p><strong>Logged At:</strong> {timestamp_str}</p>
                         </div>
-                        <p style="color: #FF4D4D; font-weight: bold;">⚠️ Please check on {user.full_name or user.username} immediately and ensure appropriate medical assistance is provided.</p>
+                        <p style="color: #FF4D4D; font-weight: bold;">⚠️ Please check on {patient_name} immediately and ensure appropriate medical assistance is provided.</p>
                         <hr style="border: 1px solid #eee; margin: 20px 0;">
                         <p style="color: #999; font-size: 12px;">Automated emergency alert sent to designated emergency contacts by Vital Sense Health Monitoring System.</p>
                     </div>
@@ -448,8 +587,7 @@ def send_emergency_alert(user, vitals, alerts):
                 send_email_async(contact.email.strip(), contact_subject, contact_html)
                 print(f"📧 Emergency alert email sent to Emergency Contact: {contact.name} ({contact.email})")
 
-            # SMS to Emergency Contact
-            if contact.phone:
+            if is_sms_configured() and contact.phone:
                 contact_sms = f"🚨 EMERGENCY: Patient {user.full_name or user.username} has out-of-range vitals - HR:{vitals.heart_rate}, SpO2:{vitals.spo2}%. Please check on them."
                 send_sms_async(contact.phone, contact_sms)
     except Exception as e:
@@ -924,12 +1062,31 @@ def add_vital():
         
         # Check for emergency conditions
         user = User.query.get(session['user_id'])
-        check_emergency_conditions(user, vital)
+        alerts = check_emergency_conditions(user, vital)
+
+        email_recipients = set()
+        if user and user.email and user.email.strip():
+            email_recipients.add(user.email.strip())
+        if EMAIL_CONFIG.get('FROM_EMAIL') and EMAIL_CONFIG['FROM_EMAIL'].strip():
+            email_recipients.add(EMAIL_CONFIG['FROM_EMAIL'].strip())
+        if alerts:
+            for c in EmergencyContact.query.filter_by(user_id=user.id).all():
+                if c.email and c.email.strip():
+                    email_recipients.add(c.email.strip())
         
         print(f"📊 Vitals logged: User {session['username']} - HR={heart_rate}, SpO2={spo2}, Stress={stress_level}")
+
+        email_ready = is_email_configured() and len(email_recipients) > 0
+        telegram_ready = is_telegram_configured()
         
         return jsonify({
             'success': True,
+            'alerts': alerts,
+            'alertTriggered': bool(alerts and (email_ready or telegram_ready)),
+            'resendConfigured': is_resend_configured(),
+            'emailConfigured': is_email_configured(),
+            'telegramConfigured': telegram_ready,
+            'recipientsCount': len(email_recipients) if alerts else 0,
             'data': {
                 'heartRate': vital.heart_rate,
                 'spo2': vital.spo2,
@@ -942,6 +1099,248 @@ def add_vital():
         db.session.rollback()
         print(f"Vitals error: {str(e)}")
         return jsonify({'success': False, 'message': 'Failed to log vitals'}), 500
+
+SOS_COOLDOWN_SECONDS = 60
+_sos_cooldown_lock = Lock()
+_sos_last_sent_at = {}
+
+
+@app.route('/api/sos', methods=['POST'])
+@login_required
+def trigger_sos_alert():
+    """Send immediate SOS emergency alert strictly to the user's Emergency Contacts (never the user)."""
+    try:
+        user = User.query.get(session['user_id'])
+        if not user:
+            return jsonify({'success': False, 'sent': 0, 'failed': 0, 'recipients': [], 'message': 'User not found'}), 404
+
+        # Respect existing notification settings (do not invent new settings)
+        settings = user.notification_settings
+        if settings:
+            if not settings.emergency_enabled:
+                return jsonify({
+                    'success': False,
+                    'sent': 0,
+                    'failed': 0,
+                    'recipients': [],
+                    'message': 'Emergency Priority Broadcasts are disabled in your Notification Settings.',
+                }), 400
+            if not settings.email_enabled:
+                return jsonify({
+                    'success': False,
+                    'sent': 0,
+                    'failed': 0,
+                    'recipients': [],
+                    'message': 'Email Alerts are disabled in your Notification Settings.',
+                }), 400
+
+        # Fetch ONLY this user's emergency contacts; exclude user's own email & duplicates
+        contacts = EmergencyContact.query.filter_by(user_id=user.id).all()
+        user_email_lower = (user.email or '').strip().lower()
+        user_phone_norm = re.sub(r'\D+', '', (user.phone or ''))
+
+        contact_targets = []
+        seen_emails = set()
+        for c in contacts:
+            em = (c.email or '').strip()
+            if not em:
+                continue
+            em_lower = em.lower()
+            if user_email_lower and em_lower == user_email_lower:
+                print(f"[SKIP] Excluding logged-in user's own email from SOS recipients: {em}")
+                continue
+            if em_lower in seen_emails:
+                continue
+            seen_emails.add(em_lower)
+            contact_targets.append({
+                'email': em,
+                'name': (c.name or 'Emergency Contact').strip(),
+                'relation': (c.relation or '').strip(),
+            })
+
+        if not contact_targets:
+            return jsonify({
+                'success': False,
+                'sent': 0,
+                'failed': 0,
+                'recipients': [],
+                'message': 'Add at least one emergency contact with an email address first.',
+            }), 400
+
+        # Per-user 60-second cooldown checked atomically to prevent double clicks / spam
+        now_mono = time.monotonic()
+        with _sos_cooldown_lock:
+            last_ts = _sos_last_sent_at.get(user.id)
+            if last_ts is not None:
+                elapsed = now_mono - last_ts
+                if elapsed < SOS_COOLDOWN_SECONDS:
+                    remaining = max(1, int(math.ceil(SOS_COOLDOWN_SECONDS - elapsed)))
+                    return jsonify({
+                        'success': False,
+                        'sent': 0,
+                        'failed': 0,
+                        'recipients': [],
+                        'cooldownRemaining': remaining,
+                        'message': f'Please wait {remaining}s before sending another SOS alert.',
+                    }), 429
+            _sos_last_sent_at[user.id] = now_mono
+
+        patient_full_name = (user.full_name or user.username or 'Patient').strip()
+        patient_name_safe = html_escape.escape(patient_full_name)
+        patient_phone = (user.phone or '').strip() or 'Not provided'
+        patient_phone_safe = html_escape.escape(patient_phone)
+        alert_time_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+        latest_vital = Vital.query.filter_by(user_id=user.id).order_by(Vital.timestamp.desc()).first()
+        if latest_vital:
+            vital_time_str = latest_vital.timestamp.strftime('%Y-%m-%d %H:%M:%S')
+            vitals_html = f"""
+            <div style="background-color: #fff5f5; padding: 15px; border-radius: 8px; margin: 16px 0; border: 1px solid #ffe0e0;">
+                <p style="margin: 4px 0;"><strong>Heart Rate:</strong> {latest_vital.heart_rate} bpm</p>
+                <p style="margin: 4px 0;"><strong>SpO2:</strong> {latest_vital.spo2}%</p>
+                <p style="margin: 4px 0; color: #777; font-size: 12px;"><strong>Recorded At:</strong> {vital_time_str}</p>
+            </div>
+            """
+            vitals_text = f" Latest vitals: HR {latest_vital.heart_rate} bpm, SpO2 {latest_vital.spo2}% (at {vital_time_str})."
+            telegram_vitals = (
+                f"\n<b>Latest Vitals:</b>\n"
+                f"• <b>Heart Rate:</b> {latest_vital.heart_rate} bpm\n"
+                f"• <b>SpO2:</b> {latest_vital.spo2}%\n"
+                f"• <b>Recorded At:</b> {vital_time_str}\n"
+            )
+        else:
+            vitals_html = """
+            <div style="background-color: #f8f9fa; padding: 12px 15px; border-radius: 8px; margin: 16px 0; border: 1px solid #e9ecef;">
+                <p style="margin: 0; color: #555;">No recent vitals recorded</p>
+            </div>
+            """
+            vitals_text = " No recent vitals recorded."
+            telegram_vitals = "\nNo recent vitals recorded\n"
+
+        # Optional location passed only for this SOS click (never stored)
+        payload = request.get_json(silent=True) or {}
+        location_html = ''
+        telegram_location = ''
+        try:
+            raw_lat = payload.get('lat')
+            raw_lng = payload.get('lng')
+            if raw_lat is not None and raw_lng is not None:
+                lat = float(raw_lat)
+                lng = float(raw_lng)
+                if math.isfinite(lat) and math.isfinite(lng) and -90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0:
+                    maps_url = f"https://www.google.com/maps?q={lat:.6f},{lng:.6f}"
+                    location_html = f"""
+                    <div style="margin: 16px 0;">
+                        <a href="{maps_url}" target="_blank" rel="noopener noreferrer"
+                           style="display: inline-block; padding: 10px 16px; background-color: #0284c7; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold;">
+                           View Patient Location on Google Maps
+                        </a>
+                    </div>
+                    """
+                    telegram_location = f'\n<b>Location:</b> <a href="{maps_url}">Open in Google Maps</a>\n'
+        except (TypeError, ValueError):
+            location_html = ''
+            telegram_location = ''
+
+        subject = f"SOS Emergency Alert: {patient_full_name} needs help"
+
+        def _build_contact_html(target):
+            contact_name_safe = html_escape.escape(target['name'])
+            rel_text = f" ({html_escape.escape(target['relation'])})" if target['relation'] else ''
+            return f"""
+            <html>
+            <body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f4;">
+                <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 30px; border-radius: 10px; border-left: 5px solid #FF006E;">
+                    <h2 style="color: #DC2626; margin-top: 0;">🚨 SOS EMERGENCY ALERT</h2>
+                    <p>Dear <strong>{contact_name_safe}</strong>{rel_text},</p>
+                    <p><strong>{patient_name_safe}</strong> has triggered an emergency SOS alert and may need immediate assistance.</p>
+                    <div style="background-color: #f8f9fa; padding: 14px 16px; border-radius: 8px; margin: 16px 0; border: 1px solid #e9ecef;">
+                        <p style="margin: 4px 0;"><strong>Patient Name:</strong> {patient_name_safe}</p>
+                        <p style="margin: 4px 0;"><strong>Phone Number:</strong> {patient_phone_safe}</p>
+                        <p style="margin: 4px 0;"><strong>Alert Time:</strong> {alert_time_str}</p>
+                    </div>
+                    {vitals_html}
+                    {location_html}
+                    <p style="color: #DC2626; font-weight: bold;">Please contact {patient_name_safe} immediately or alert local emergency services if unreachable.</p>
+                    <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+                    <p style="color: #999; font-size: 12px; margin-bottom: 0;">Sent to your registered Emergency Contact email via Vital Sense SOS System.</p>
+                </div>
+            </body>
+            </html>
+            """
+
+        def _send_one_contact(target):
+            try:
+                ok = bool(send_email(target['email'], subject, _build_contact_html(target)))
+                return target['email'], ok
+            except Exception as ex:
+                print(f"[ERROR] SOS email failed for {target['email']}: {ex}")
+                return target['email'], False
+
+        if is_telegram_configured():
+            telegram_sos_msg = (
+                f"🆘 <b>SOS EMERGENCY ALERT</b> 🆘\n\n"
+                f"<b>Patient:</b> {patient_name_safe}\n"
+                f"<b>Phone:</b> {patient_phone_safe}\n"
+                f"<b>Alert Time:</b> {alert_time_str}\n"
+                f"{telegram_vitals}"
+                f"{telegram_location}"
+                f"\n⚠️ <b>Please check on {patient_name_safe} immediately!</b>"
+            )
+            send_telegram_alert_async(telegram_sos_msg)
+
+        # Twilio SMS ONLY to emergency contacts (never to user's own phone), respecting sms_enabled
+        if is_sms_configured() and (not settings or settings.sms_enabled):
+            sos_sms = f"🚨 SOS Emergency Alert: {patient_full_name} needs help! Phone: {patient_phone}.{vitals_text}"
+            seen_phones = set()
+            for c in contacts:
+                raw_phone = (c.phone or '').strip()
+                if not raw_phone:
+                    continue
+                norm = re.sub(r'\D+', '', raw_phone)
+                if user_phone_norm and norm == user_phone_norm:
+                    continue
+                dedupe_key = norm or raw_phone
+                if dedupe_key in seen_phones:
+                    continue
+                seen_phones.add(dedupe_key)
+                send_sms_async(raw_phone, sos_sms)
+
+        sent_recipients = []
+        failed_count = 0
+        with ThreadPoolExecutor(max_workers=min(len(contact_targets), 8)) as pool:
+            for em, ok in pool.map(_send_one_contact, contact_targets):
+                if ok:
+                    sent_recipients.append(em)
+                else:
+                    failed_count += 1
+
+        sent_count = len(sent_recipients)
+        if sent_count == 0:
+            return jsonify({
+                'success': False,
+                'sent': 0,
+                'failed': failed_count,
+                'recipients': [],
+                'message': f'Sent to 0, failed for {failed_count}.',
+            }), 502
+
+        msg = (
+            f'Sent to {sent_count}, failed for {failed_count}.'
+            if failed_count > 0
+            else f'SOS alert sent to {sent_count} emergency contact(s).'
+        )
+        return jsonify({
+            'success': True,
+            'sent': sent_count,
+            'failed': failed_count,
+            'recipients': sent_recipients,
+            'message': msg,
+        })
+    except Exception as e:
+        print(f"❌ SOS trigger error: {e}")
+        return jsonify({'success': False, 'sent': 0, 'failed': 0, 'recipients': [], 'message': 'Failed to process SOS request'}), 500
+
 
 @app.route('/api/vitals', methods=['GET'])
 @login_required
