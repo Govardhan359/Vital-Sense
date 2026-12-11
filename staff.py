@@ -28,6 +28,13 @@ from flask import (
 from werkzeug.security import generate_password_hash
 from werkzeug.utils import secure_filename
 
+from email_service import (
+    notify_appointment_approved,
+    notify_appointment_cancelled,
+    notify_appointment_rejected,
+    notify_doctor_assigned,
+)
+
 # Resolve main app module safely whether started via run.py or app.py
 _main = sys.modules.get('__main__')
 if _main is not None and hasattr(_main, 'db') and hasattr(_main, 'User'):
@@ -61,6 +68,7 @@ PATIENT_ONLY_PAGE_PATHS = {
 PATIENT_ONLY_API_PREFIXES = (
     '/api/vitals',
     '/api/medications',
+    '/api/medication-reminders',
     '/api/emergency-contacts',
     '/api/profile',
     '/api/notifications/settings',
@@ -637,7 +645,7 @@ def staff_list_appointments():
 @staff_bp.route('/api/staff/appointments/<int:appointment_id>/status', methods=['PATCH'])
 @role_required('staff')
 def staff_update_appointment_status(appointment_id):
-    """Allow hospital staff to Confirm, Complete, or Cancel an appointment for their hospital."""
+    """Allow hospital staff to Confirm/Approve, Reject, Complete, or Cancel an appointment."""
     from appointments import Appointment
 
     try:
@@ -651,12 +659,53 @@ def staff_update_appointment_status(appointment_id):
             return jsonify({'success': False, 'message': 'Appointment not found for this hospital'}), 404
 
         data = request.get_json(silent=True) or {}
-        new_status = (data.get('status') or '').strip().capitalize()
-        if new_status not in ('Pending', 'Confirmed', 'Completed', 'Cancelled'):
+        raw_status = (data.get('status') or '').strip().capitalize()
+        if raw_status == 'Approved':
+            new_status = 'Confirmed'
+        else:
+            new_status = raw_status
+
+        if new_status not in ('Pending', 'Confirmed', 'Rejected', 'Completed', 'Cancelled'):
             return jsonify({'success': False, 'message': 'Invalid status value'}), 400
 
+        reason = (data.get('reason') or '').strip() or None
+        prev_status = appt.status
         appt.status = new_status
         db.session.commit()
+
+        # Dispatch email notifications after DB commit (only on meaningful status change)
+        try:
+            patient = User.query.get(appt.user_id)
+            dept_label = appt.department or (appt.doctor.specialization if appt.doctor else 'General Consultation')
+            if new_status == 'Confirmed' and prev_status != 'Confirmed':
+                notify_appointment_approved(
+                    user=patient,
+                    hospital=hospital,
+                    department=dept_label,
+                    appointment=appt,
+                    doctor=appt.doctor,
+                    async_mode=True,
+                )
+            elif new_status == 'Rejected' and prev_status != 'Rejected':
+                notify_appointment_rejected(
+                    user=patient,
+                    hospital=hospital,
+                    department=dept_label,
+                    appointment=appt,
+                    reason=reason,
+                    async_mode=True,
+                )
+            elif new_status == 'Cancelled' and prev_status != 'Cancelled':
+                notify_appointment_cancelled(
+                    user=patient,
+                    hospital=hospital,
+                    department=dept_label,
+                    appointment=appt,
+                    cancelled_by='Hospital Staff',
+                    async_mode=True,
+                )
+        except Exception as notify_err:
+            print(f'[WARN] Staff status notification skipped/failed: {notify_err}')
 
         return jsonify({
             'success': True,
@@ -667,6 +716,61 @@ def staff_update_appointment_status(appointment_id):
         db.session.rollback()
         print(f'[ERROR] staff_update_appointment_status failed: {e}')
         return jsonify({'success': False, 'message': 'Failed to update appointment status'}), 500
+
+
+@staff_bp.route('/api/staff/appointments/<int:appointment_id>/assign-doctor', methods=['PATCH'])
+@role_required('staff')
+def staff_assign_doctor(appointment_id):
+    """Assign an active doctor to a hospital appointment and notify the patient via Gmail SMTP."""
+    from appointments import Appointment, Doctor
+
+    try:
+        profile = StaffProfile.query.filter_by(user_id=session['user_id']).first()
+        if not profile:
+            return jsonify({'success': False, 'message': 'Staff profile not found'}), 404
+
+        hospital = get_or_link_staff_hospital(profile)
+        appt = Appointment.query.filter_by(id=appointment_id, hospital_id=hospital.id).first()
+        if not appt:
+            return jsonify({'success': False, 'message': 'Appointment not found for this hospital'}), 404
+
+        data = request.get_json(silent=True) or {}
+        doctor_id_raw = data.get('doctor_id')
+        try:
+            doctor_id = int(doctor_id_raw)
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'message': 'Valid doctor_id is required'}), 400
+
+        doctor = Doctor.query.filter_by(id=doctor_id, is_active=True).first()
+        if not doctor:
+            return jsonify({'success': False, 'message': 'Active doctor not found'}), 404
+
+        appt.doctor_id = doctor.id
+        db.session.commit()
+
+        try:
+            patient = User.query.get(appt.user_id)
+            dept_label = appt.department or doctor.specialization or 'General Consultation'
+            notify_doctor_assigned(
+                user=patient,
+                hospital=hospital,
+                department=dept_label,
+                appointment=appt,
+                doctor=doctor,
+                async_mode=True,
+            )
+        except Exception as notify_err:
+            print(f'[WARN] Doctor assignment notification skipped/failed: {notify_err}')
+
+        return jsonify({
+            'success': True,
+            'message': f'Assigned {doctor.name} to appointment #{appt.id}.',
+            'appointment': appt.to_dict(),
+        })
+    except Exception as e:
+        db.session.rollback()
+        print(f'[ERROR] staff_assign_doctor failed: {e}')
+        return jsonify({'success': False, 'message': 'Failed to assign doctor'}), 500
 
 
 @staff_bp.route('/api/staff/departments', methods=['GET', 'PUT'])

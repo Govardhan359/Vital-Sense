@@ -159,101 +159,41 @@ def login_required(f):
     return decorated_function
 
 # ============ EMAIL FUNCTIONS ============
+from email_service import (
+    get_hospital_notification_email,
+    is_gmail_configured,
+    notify_appointment_reminder,
+    notify_patient_registered,
+    send_hospital_email,
+    send_hospital_email_async,
+)
 
 @app.route('/debug/email-config')
 def debug_email():
-    """Debug route to check email config"""
+    """Debug route to check Gmail SMTP configuration without exposing secrets."""
     return jsonify({
-        "server": EMAIL_CONFIG.get('SMTP_SERVER'),
-        "port": EMAIL_CONFIG.get('SMTP_PORT'),
-        "user_configured": bool(EMAIL_CONFIG.get('SMTP_USERNAME')),
-        "pass_configured": bool(EMAIL_CONFIG.get('SMTP_PASSWORD')),
-        "from_email": EMAIL_CONFIG.get('FROM_EMAIL'),
-        "resend_configured": bool(RESEND_CONFIG.get('API_KEY')),
-        "resend_url": RESEND_CONFIG.get('API_URL'),
-        "resend_from_email": RESEND_CONFIG.get('FROM_EMAIL')
+        "server": os.getenv('MAIL_SERVER') or EMAIL_CONFIG.get('SMTP_SERVER') or 'smtp.gmail.com',
+        "port": int(os.getenv('MAIL_PORT') or EMAIL_CONFIG.get('SMTP_PORT') or 587),
+        "tls": True,
+        "mail_configured": is_gmail_configured(),
+        "hospital_inbox_configured": bool(get_hospital_notification_email()),
     })
 
 def send_email(to_email, subject, html_content):
-    """Send email using Resend API (when RESEND_API_KEY is configured) or SMTP."""
-    resend_key = (RESEND_CONFIG.get('API_KEY') or '').strip()
-    if resend_key:
-        resend_url = (RESEND_CONFIG.get('API_URL') or 'https://api.resend.com/emails').strip()
-        resend_from = (RESEND_CONFIG.get('FROM_EMAIL') or 'onboarding@resend.dev').strip()
-        try:
-            resp = requests.post(
-                resend_url,
-                headers={
-                    'Authorization': f'Bearer {resend_key}',
-                    'Content-Type': 'application/json',
-                },
-                json={
-                    'from': resend_from,
-                    'to': [to_email],
-                    'subject': subject,
-                    'html': html_content,
-                },
-                timeout=10,
-            )
-            if 200 <= resp.status_code < 300:
-                print(f"[OK] Resend email sent to {to_email}")
-                return True
-            print(f"[ERROR] Resend API error ({resp.status_code}) for {to_email}: {resp.text}")
-        except Exception as e:
-            print(f"[ERROR] Resend request failed for {to_email}: {str(e)}")
-
-        # Fall back to SMTP only if SMTP credentials are also configured
-        if not (EMAIL_CONFIG.get('SMTP_USERNAME') and EMAIL_CONFIG.get('SMTP_PASSWORD') and EMAIL_CONFIG.get('FROM_EMAIL')):
-            return False
-
-    # Guard: check credentials are configured before attempting SMTP
-    if not EMAIL_CONFIG.get('SMTP_USERNAME') or not EMAIL_CONFIG.get('SMTP_PASSWORD') or not EMAIL_CONFIG.get('FROM_EMAIL'):
-        print(f"[ERROR] Email NOT sent to {to_email} — neither RESEND_API_KEY nor SMTP credentials configured in .env!")
-        print(f"   SMTP_USERNAME={EMAIL_CONFIG.get('SMTP_USERNAME')!r}")
-        print(f"   SMTP_PASSWORD={'***set***' if EMAIL_CONFIG.get('SMTP_PASSWORD') else None!r}")
-        print(f"   FROM_EMAIL={EMAIL_CONFIG.get('FROM_EMAIL')!r}")
-        return False
-    try:
-        msg = MIMEMultipart('alternative')
-        msg['Subject'] = subject
-        msg['From'] = EMAIL_CONFIG['FROM_EMAIL']
-        msg['To'] = to_email
-        
-        html_part = MIMEText(html_content, 'html')
-        msg.attach(html_part)
-        
-        with smtplib.SMTP(EMAIL_CONFIG['SMTP_SERVER'], EMAIL_CONFIG['SMTP_PORT']) as server:
-            server.starttls()
-            server.login(EMAIL_CONFIG['SMTP_USERNAME'], EMAIL_CONFIG['SMTP_PASSWORD'])
-            server.send_message(msg)
-        
-        print(f"[OK] Email sent to {to_email}")
-        return True
-    except Exception as e:
-        print(f"[ERROR] Email error sending to {to_email}: {str(e)}")
-        return False
+    """Send email strictly via Gmail SMTP (email_service.send_hospital_email)."""
+    return send_hospital_email(to_email, subject, html_content)
 
 def is_resend_configured():
-    """Return True when Resend API key is configured in .env."""
-    return bool((RESEND_CONFIG.get('API_KEY') or '').strip())
+    """Disabled: application uses Gmail SMTP only."""
+    return False
 
 def is_email_configured():
-    """Return True when either Resend or SMTP credentials are configured."""
-    smtp_ok = bool(
-        (EMAIL_CONFIG.get('SMTP_USERNAME') or '').strip()
-        and (EMAIL_CONFIG.get('SMTP_PASSWORD') or '').strip()
-        and (EMAIL_CONFIG.get('FROM_EMAIL') or '').strip()
-    )
-    return is_resend_configured() or smtp_ok
+    """Return True when Gmail SMTP credentials (MAIL_USERNAME / MAIL_PASSWORD) are configured."""
+    return is_gmail_configured()
 
 def send_email_async(to_email, subject, html_content):
-    """Send email asynchronously"""
-    try:
-        thread = Thread(target=send_email, args=(to_email, subject, html_content), daemon=True)
-        thread.start()
-        print(f"[OK] Email thread started for {to_email}")
-    except Exception as e:
-        print(f"[ERROR] Error starting email thread: {str(e)}")
+    """Send email asynchronously via Gmail SMTP."""
+    return send_hospital_email_async(to_email, subject, html_content)
 
 # ============ SMS FUNCTIONS ============
 
@@ -947,23 +887,13 @@ def register():
         db.session.commit()
         
         print(f"✅ New user registered: {username}")
-        
-        # Send welcome email
-        welcome_html = f"""
-        <html>
-        <body style="font-family: Arial, sans-serif; padding: 20px;">
-            <h2 style="color: #00D9FF;">Welcome to Vital Sense! 💓</h2>
-            <p>Hi {new_user.full_name},</p>
-            <p>Thank you for registering with Vital Sense - Your Personal Health Companion.</p>
-            <p>You can now start tracking your health vitals, set medicine reminders, and get personalized wellness recommendations.</p>
-            <p>Stay healthy!</p>
-            <hr>
-            <p style="color: #999; font-size: 12px;">This is an automated message from Vital Sense</p>
-        </body>
-        </html>
-        """
-        send_email_async(new_user.email, "Welcome to Vital Sense!", welcome_html)
-        
+
+        # Send patient welcome email & hospital registration alert via Gmail SMTP (after DB commit)
+        try:
+            notify_patient_registered(new_user, async_mode=True)
+        except Exception as notify_err:
+            print(f"[WARN] Post-registration notification error: {notify_err}")
+
         return jsonify({
             'success': True,
             'message': 'Registration successful',
@@ -1137,7 +1067,6 @@ def trigger_sos_alert():
         # Fetch ONLY this user's emergency contacts; exclude user's own email & duplicates
         contacts = EmergencyContact.query.filter_by(user_id=user.id).all()
         user_email_lower = (user.email or '').strip().lower()
-        user_phone_norm = re.sub(r'\D+', '', (user.phone or ''))
 
         contact_targets = []
         seen_emails = set()
@@ -1201,46 +1130,52 @@ def trigger_sos_alert():
                 <p style="margin: 4px 0; color: #777; font-size: 12px;"><strong>Recorded At:</strong> {vital_time_str}</p>
             </div>
             """
-            vitals_text = f" Latest vitals: HR {latest_vital.heart_rate} bpm, SpO2 {latest_vital.spo2}% (at {vital_time_str})."
-            telegram_vitals = (
-                f"\n<b>Latest Vitals:</b>\n"
-                f"• <b>Heart Rate:</b> {latest_vital.heart_rate} bpm\n"
-                f"• <b>SpO2:</b> {latest_vital.spo2}%\n"
-                f"• <b>Recorded At:</b> {vital_time_str}\n"
-            )
         else:
             vitals_html = """
             <div style="background-color: #f8f9fa; padding: 12px 15px; border-radius: 8px; margin: 16px 0; border: 1px solid #e9ecef;">
                 <p style="margin: 0; color: #555;">No recent vitals recorded</p>
             </div>
             """
-            vitals_text = " No recent vitals recorded."
-            telegram_vitals = "\nNo recent vitals recorded\n"
 
         # Optional location passed only for this SOS click (never stored)
         payload = request.get_json(silent=True) or {}
         location_html = ''
-        telegram_location = ''
+        location_row_html = ''
+        location_included = False
         try:
             raw_lat = payload.get('lat')
             raw_lng = payload.get('lng')
+            raw_acc = payload.get('accuracy')
             if raw_lat is not None and raw_lng is not None:
                 lat = float(raw_lat)
                 lng = float(raw_lng)
                 if math.isfinite(lat) and math.isfinite(lng) and -90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0:
+                    location_included = True
                     maps_url = f"https://www.google.com/maps?q={lat:.6f},{lng:.6f}"
+                    acc_note = ''
+                    try:
+                        if raw_acc is not None and math.isfinite(float(raw_acc)) and float(raw_acc) > 0:
+                            acc_note = f" (&plusmn;{int(round(float(raw_acc)))} m)"
+                    except (TypeError, ValueError):
+                        acc_note = ''
+                    location_row_html = f'<p style="margin: 4px 0;"><strong>Live Location:</strong> <a href="{maps_url}" target="_blank" rel="noopener noreferrer">{lat:.6f}, {lng:.6f}</a>{acc_note}</p>'
                     location_html = f"""
-                    <div style="margin: 16px 0;">
+                    <div style="background-color: #EFF6FF; padding: 14px 16px; border-radius: 8px; margin: 16px 0; border: 1px solid #BFDBFE;">
+                        <p style="margin: 0 0 6px; font-weight: bold; color: #1E3A8A;">📍 Patient Live Location</p>
+                        <p style="margin: 0 0 10px; font-size: 13px; color: #334155;">
+                            <strong>Coordinates:</strong> {lat:.6f}, {lng:.6f}{acc_note}
+                        </p>
                         <a href="{maps_url}" target="_blank" rel="noopener noreferrer"
                            style="display: inline-block; padding: 10px 16px; background-color: #0284c7; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold;">
                            View Patient Location on Google Maps
                         </a>
+                        <p style="margin: 8px 0 0; font-size: 11px; color: #64748B; word-break: break-all;">{maps_url}</p>
                     </div>
                     """
-                    telegram_location = f'\n<b>Location:</b> <a href="{maps_url}">Open in Google Maps</a>\n'
         except (TypeError, ValueError):
             location_html = ''
-            telegram_location = ''
+            location_row_html = ''
+            location_included = False
 
         subject = f"SOS Emergency Alert: {patient_full_name} needs help"
 
@@ -1258,6 +1193,7 @@ def trigger_sos_alert():
                         <p style="margin: 4px 0;"><strong>Patient Name:</strong> {patient_name_safe}</p>
                         <p style="margin: 4px 0;"><strong>Phone Number:</strong> {patient_phone_safe}</p>
                         <p style="margin: 4px 0;"><strong>Alert Time:</strong> {alert_time_str}</p>
+                        {location_row_html}
                     </div>
                     {vitals_html}
                     {location_html}
@@ -1276,35 +1212,6 @@ def trigger_sos_alert():
             except Exception as ex:
                 print(f"[ERROR] SOS email failed for {target['email']}: {ex}")
                 return target['email'], False
-
-        if is_telegram_configured():
-            telegram_sos_msg = (
-                f"🆘 <b>SOS EMERGENCY ALERT</b> 🆘\n\n"
-                f"<b>Patient:</b> {patient_name_safe}\n"
-                f"<b>Phone:</b> {patient_phone_safe}\n"
-                f"<b>Alert Time:</b> {alert_time_str}\n"
-                f"{telegram_vitals}"
-                f"{telegram_location}"
-                f"\n⚠️ <b>Please check on {patient_name_safe} immediately!</b>"
-            )
-            send_telegram_alert_async(telegram_sos_msg)
-
-        # Twilio SMS ONLY to emergency contacts (never to user's own phone), respecting sms_enabled
-        if is_sms_configured() and (not settings or settings.sms_enabled):
-            sos_sms = f"🚨 SOS Emergency Alert: {patient_full_name} needs help! Phone: {patient_phone}.{vitals_text}"
-            seen_phones = set()
-            for c in contacts:
-                raw_phone = (c.phone or '').strip()
-                if not raw_phone:
-                    continue
-                norm = re.sub(r'\D+', '', raw_phone)
-                if user_phone_norm and norm == user_phone_norm:
-                    continue
-                dedupe_key = norm or raw_phone
-                if dedupe_key in seen_phones:
-                    continue
-                seen_phones.add(dedupe_key)
-                send_sms_async(raw_phone, sos_sms)
 
         sent_recipients = []
         failed_count = 0
@@ -1325,16 +1232,18 @@ def trigger_sos_alert():
                 'message': f'Sent to 0, failed for {failed_count}.',
             }), 502
 
-        msg = (
-            f'Sent to {sent_count}, failed for {failed_count}.'
-            if failed_count > 0
-            else f'SOS alert sent to {sent_count} emergency contact(s).'
-        )
+        if failed_count > 0:
+            msg = f'Sent to {sent_count}, failed for {failed_count}.'
+        elif location_included:
+            msg = f'SOS alert with location sent to {sent_count} emergency contact(s).'
+        else:
+            msg = f'SOS alert sent to {sent_count} emergency contact(s) (location unavailable).'
         return jsonify({
             'success': True,
             'sent': sent_count,
             'failed': failed_count,
             'recipients': sent_recipients,
+            'locationIncluded': location_included,
             'message': msg,
         })
     except Exception as e:
@@ -1638,8 +1547,58 @@ def check_medication_reminders():
         except Exception as e:
             print(f"❌ Error in medication reminders: {str(e)}")
 
-# Schedule medication checks every minute
+_sent_appointment_reminder_keys = set()
+
+
+def send_upcoming_appointment_reminders(async_mode=True):
+    """Send reminder emails for upcoming appointments (today or tomorrow) using existing scheduler."""
+    with app.app_context():
+        try:
+            from appointments import Appointment
+            today_date = datetime.now().date()
+            tomorrow_date = today_date + timedelta(days=1)
+            now_hhmm = datetime.now().strftime('%H:%M')
+
+            upcoming = (
+                Appointment.query
+                .filter(
+                    Appointment.status.in_(['Pending', 'Confirmed']),
+                    Appointment.date.in_([today_date, tomorrow_date]),
+                )
+                .all()
+            )
+
+            sent_now = 0
+            for appt in upcoming:
+                if appt.date == today_date and (appt.time_slot or '') <= now_hhmm:
+                    continue
+                rem_key = (appt.id, appt.date.isoformat())
+                if rem_key in _sent_appointment_reminder_keys:
+                    continue
+                user = User.query.get(appt.user_id)
+                if not user:
+                    continue
+                dept_label = appt.department or (appt.doctor.specialization if appt.doctor else 'General Consultation')
+                ok = notify_appointment_reminder(
+                    user=user,
+                    hospital=appt.hospital,
+                    department=dept_label,
+                    appointment=appt,
+                    doctor=appt.doctor,
+                    async_mode=async_mode,
+                )
+                if ok:
+                    _sent_appointment_reminder_keys.add(rem_key)
+                    sent_now += 1
+            return sent_now
+        except Exception as e:
+            print(f"❌ Error in upcoming appointment reminders: {e}")
+            return 0
+
+
+# Schedule medication checks every minute and upcoming appointment reminders every hour
 schedule.every(1).minute.do(check_medication_reminders)
+schedule.every(60).minutes.do(send_upcoming_appointment_reminders)
 
 def run_scheduler():
     """Run scheduled tasks in background"""
@@ -1813,14 +1772,40 @@ def health_goals_page():
     return render_template('auth.html') if app.template_folder else app.send_static_file('auth.html')
 
 
+def _get_runtime_openai_client():
+    """Return active (client, api_key), hot-reloading .env when not in test mode."""
+    global OPENAI_API_KEY, client
+    if not app.config.get('TESTING'):
+        try:
+            from dotenv import load_dotenv
+            env_file = os.path.join(os.path.abspath(os.path.dirname(__file__)), '.env')
+            if os.path.isfile(env_file):
+                load_dotenv(env_file, override=True)
+        except Exception:
+            pass
+        fresh_key = (os.getenv('OPENAI_API_KEY') or '').strip()
+        if fresh_key and fresh_key != (OPENAI_API_KEY or '').strip():
+            OPENAI_API_KEY = fresh_key
+            try:
+                client = OpenAI(api_key=fresh_key)
+            except Exception as exc:
+                print(f"❌ OpenAI client initialization error: {exc.__class__.__name__}")
+                client = None
+        elif not fresh_key:
+            OPENAI_API_KEY = ''
+            client = None
+    return client, (OPENAI_API_KEY or '').strip()
+
+
 @app.route('/api/chat', methods=['POST'])
 def ai_chat():
     """Multilingual AI wellness chatbot endpoint.
     Accepts JSON: { message: str, target_lang?: 'en'|'es'|'fr'|'hi'|... }
     """
     try:
+        active_client, active_key = _get_runtime_openai_client()
         # If OpenAI key/client not configured, return a mock fallback for testing
-        if not OPENAI_API_KEY or not client:
+        if not active_key or not active_client:
             mock_reply = (
                 "Hello — this is a mock Vital Sense response because the OpenAI API key is not configured. "
                 "Quick wellness tip: keep a consistent sleep schedule, stay hydrated, and take short walks every hour."
@@ -1829,7 +1814,8 @@ def ai_chat():
 
         data = request.get_json(force=True) or {}
         message = (data.get('message') or '').strip()
-        target_lang = data.get('target_lang') or ''
+        target_lang = (data.get('target_lang') or '').strip().lower()
+        via_voice = bool(data.get('via_voice'))
         if not message:
             return jsonify({'error': 'message is required'}), 400
 
@@ -1845,12 +1831,22 @@ def ai_chat():
 
         system_prompt = (
             "You are Vital Sense, an empathetic AI wellness assistant that provides concise, evidence-based wellness recommendations, "
-            "safely and non-diagnostically. When asked, provide actionable tips about sleep, stress, exercise, medication adherence, and healthy habits."
+            "safely and non-diagnostically. Never give definitive medical diagnoses and remind users to consult a healthcare professional for medical decisions. "
+            "When asked, provide actionable tips about sleep, stress, exercise, medication adherence, and healthy habits."
         )
-        if target_lang:
-            system_prompt += f" Always respond in the language code '{target_lang}'."
+        if target_lang == 'te':
+            system_prompt += " Always reply strictly in Telugu using native Telugu script (తెలుగు), never English transliteration."
+        elif target_lang == 'hi':
+            system_prompt += " Always reply strictly in Hindi using native Devanagari script (हिन्दी), never Romanized Hindi."
+        elif target_lang == 'en':
+            system_prompt += " Always reply in clear English."
+        elif target_lang:
+            system_prompt += f" Always respond in the language code '{target_lang}' using its native script."
         else:
-            system_prompt += " Detect the user's language and respond in the same language unless otherwise requested."
+            system_prompt += " Detect the user's language and reply in the exact same language and native script (such as English, Telugu తెలుగు, or Hindi हिन्दी) that the user wrote or spoke in."
+
+        if via_voice:
+            system_prompt += " The user asked via voice: keep your reply brief (2 to 4 short, conversational sentences) so it is easy to listen to aloud."
 
         # Build messages for chat completion
         messages = [
@@ -1861,12 +1857,9 @@ def ai_chat():
         messages.append({ 'role': 'user', 'content': message })
 
         # Call OpenAI using the v1 `OpenAI` client
-        if not client:
-            return jsonify({'error': 'OpenAI client not available on server.'}), 500
-
         import traceback
         try:
-            resp = client.chat.completions.create(
+            resp = active_client.chat.completions.create(
                 model=os.getenv('OPENAI_MODEL', 'gpt-3.5-turbo'),
                 messages=messages,
                 max_tokens=500,
@@ -1989,6 +1982,8 @@ def today_reminders_page():
 
 from appointments import appointments_bp; app.register_blueprint(appointments_bp)
 from staff import staff_bp; app.register_blueprint(staff_bp)
+from medication_reminders import medication_reminders_bp; app.register_blueprint(medication_reminders_bp)
+from voice import voice_bp; app.register_blueprint(voice_bp)
 
 if __name__ == '__main__':
     with app.app_context():

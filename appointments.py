@@ -14,6 +14,12 @@ from flask import Blueprint, request, jsonify, session, render_template, redirec
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
+from email_service import (
+    notify_appointment_booked,
+    notify_appointment_cancelled,
+    notify_appointment_rescheduled,
+)
+
 # Resolve the main app module safely whether started via run.py or app.py
 _main = sys.modules.get('__main__')
 if _main is not None and hasattr(_main, 'db') and hasattr(_main, 'User'):
@@ -267,70 +273,18 @@ def is_day_allowed(days_csv, target_date):
 
 
 def send_hospital_appointment_confirmation(user, hospital, department, appointment):
-    """Send booking confirmation email & SMS mentioning hospital, address, department, date, and time."""
-    if not user:
-        return
-
-    patient_name = user.full_name or user.username
-    date_str = appointment.date.strftime('%B %d, %Y')
-    time_label = format_time_label(appointment.time_slot)
-    settings = getattr(user, 'notification_settings', None)
-
+    """Send booking confirmation email to patient and alert to hospital via Gmail SMTP."""
     try:
-        if (not settings or settings.email_enabled) and user.email:
-            subject = f"OP Appointment Confirmed: {hospital.name} ({date_str})"
-            html = f"""
-            <html>
-            <body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f4;">
-                <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 30px; border-radius: 10px; border-left: 5px solid #00D9FF;">
-                    <h2 style="color: #00D9FF; margin-top: 0;">OP Appointment Confirmation</h2>
-                    <p>Hi <strong>{patient_name}</strong>,</p>
-                    <p>Your outpatient (OP) appointment has been successfully scheduled:</p>
-                    <div style="background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #e9ecef;">
-                        <p style="margin: 5px 0;"><strong>Hospital:</strong> {hospital.name}</p>
-                        <p style="margin: 5px 0;"><strong>Address:</strong> {hospital.address}</p>
-                        <p style="margin: 5px 0;"><strong>Department:</strong> {department}</p>
-                        <p style="margin: 5px 0;"><strong>Date:</strong> {date_str}</p>
-                        <p style="margin: 5px 0;"><strong>Time:</strong> {time_label}</p>
-                        <p style="margin: 5px 0;"><strong>Status:</strong> {appointment.status}</p>
-                    </div>
-                    <p style="color: #666;">Please arrive 10 minutes prior to your scheduled slot.</p>
-                    <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
-                    <p style="color: #999; font-size: 12px; margin-bottom: 0;">Automated confirmation from Vital Sense Health Monitoring System.</p>
-                </div>
-            </body>
-            </html>
-            """
-            send_email_async(user.email, subject, html)
+        notify_appointment_booked(
+            user=user,
+            hospital=hospital,
+            department=department,
+            appointment=appointment,
+            doctor=getattr(appointment, 'doctor', None),
+            async_mode=True,
+        )
     except Exception as e:
-        print(f"[WARN] Appointment email notification skipped/failed: {e}")
-
-    try:
-        if send_telegram_alert_async is not None:
-            import html as _html
-            tg_msg = (
-                f"🏥 <b>OP APPOINTMENT CONFIRMED</b>\n\n"
-                f"• <b>Patient:</b> {_html.escape(patient_name)}\n"
-                f"• <b>Hospital:</b> {_html.escape(hospital.name)}\n"
-                f"• <b>Address:</b> {_html.escape(hospital.address)}\n"
-                f"• <b>Department:</b> {_html.escape(department)}\n"
-                f"• <b>Date:</b> {_html.escape(date_str)}\n"
-                f"• <b>Time:</b> {_html.escape(time_label)}\n"
-                f"• <b>Status:</b> {_html.escape(str(appointment.status))}"
-            )
-            send_telegram_alert_async(tg_msg)
-    except Exception as e:
-        print(f"[WARN] Appointment Telegram notification skipped/failed: {e}")
-
-    try:
-        if (not settings or settings.sms_enabled) and user.phone:
-            sms_msg = (
-                f"Vital Sense OP Confirmed: {hospital.name} ({hospital.address}) - "
-                f"{department} on {appointment.date.isoformat()} at {time_label}."
-            )
-            send_sms_async(user.phone, sms_msg)
-    except Exception as e:
-        print(f"[WARN] Appointment SMS notification skipped/failed: {e}")
+        print(f"[WARN] Appointment Gmail notification skipped/failed: {e}")
 
 
 def seed_hospitals_from_json(json_path=None):
@@ -905,6 +859,20 @@ def cancel_appointment(appointment_id):
         appointment.status = 'Cancelled'
         db.session.commit()
 
+        try:
+            user = User.query.get(session['user_id'])
+            dept_label = appointment.department or (appointment.doctor.specialization if appointment.doctor else 'General Consultation')
+            notify_appointment_cancelled(
+                user=user,
+                hospital=appointment.hospital,
+                department=dept_label,
+                appointment=appointment,
+                cancelled_by='Patient',
+                async_mode=True,
+            )
+        except Exception as notify_err:
+            print(f"[WARN] Post-cancellation notification error: {notify_err}")
+
         return jsonify({
             'success': True,
             'message': 'Appointment cancelled successfully.',
@@ -914,3 +882,134 @@ def cancel_appointment(appointment_id):
         db.session.rollback()
         print(f"[ERROR] cancel_appointment failed: {e}")
         return jsonify({'success': False, 'message': 'Failed to cancel appointment'}), 500
+
+
+@appointments_bp.route('/api/appointments/<int:appointment_id>/reschedule', methods=['PATCH'])
+@login_required
+def reschedule_appointment(appointment_id):
+    """Allow a patient to reschedule an upcoming appointment and notify patient + hospital via Gmail SMTP."""
+    try:
+        data = request.get_json(silent=True) or {}
+        new_date_str = (data.get('date') or '').strip()
+        new_time_slot = (data.get('time_slot') or '').strip()
+
+        if not new_date_str or not new_time_slot:
+            return jsonify({'success': False, 'message': 'New date and time_slot are required.'}), 400
+
+        try:
+            new_date = datetime.strptime(new_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            return jsonify({'success': False, 'message': 'Invalid date format (expected YYYY-MM-DD)'}), 400
+
+        today = date.today()
+        if new_date < today:
+            return jsonify({'success': False, 'message': 'Cannot reschedule to a past date'}), 400
+
+        if new_date == today and new_time_slot <= datetime.now().strftime('%H:%M'):
+            return jsonify({'success': False, 'message': 'Selected time slot has already passed'}), 400
+
+        with _booking_lock:
+            appointment = Appointment.query.filter_by(
+                id=appointment_id,
+                user_id=session['user_id'],
+            ).first()
+            if not appointment:
+                return jsonify({'success': False, 'message': 'Appointment not found'}), 404
+
+            if appointment.status in ('Cancelled', 'Completed', 'Rejected'):
+                return jsonify({
+                    'success': False,
+                    'message': f'{appointment.status} appointments cannot be rescheduled.',
+                }), 400
+
+            if appointment.date == new_date and appointment.time_slot == new_time_slot:
+                return jsonify({
+                    'success': False,
+                    'message': 'Please select a different date or time slot.',
+                }), 400
+
+            hospital = appointment.hospital
+            dept_label = appointment.department or (appointment.doctor.specialization if appointment.doctor else '')
+
+            if hospital and dept_label:
+                dept_cfg = HospitalDepartment.query.filter(
+                    HospitalDepartment.hospital_id == hospital.id,
+                    func.lower(HospitalDepartment.department) == dept_label.lower(),
+                ).first()
+                if not dept_cfg:
+                    return jsonify({'success': False, 'message': 'Hospital department configuration not found'}), 404
+
+                if not is_day_allowed(dept_cfg.opd_days, new_date):
+                    return jsonify({'success': False, 'message': 'Hospital OPD is closed on the selected date'}), 400
+
+                valid_slots = generate_slots_from_window(
+                    dept_cfg.opd_start_time,
+                    dept_cfg.opd_end_time,
+                    dept_cfg.slot_duration_minutes,
+                )
+                if new_time_slot not in valid_slots:
+                    return jsonify({'success': False, 'message': 'Invalid time slot for this hospital department'}), 400
+
+                slot_override = HospitalSlotAvailability.query.filter(
+                    HospitalSlotAvailability.hospital_id == hospital.id,
+                    func.lower(HospitalSlotAvailability.department) == dept_cfg.department.lower(),
+                    HospitalSlotAvailability.date == new_date,
+                    HospitalSlotAvailability.time_slot == new_time_slot,
+                ).first()
+                if slot_override and not slot_override.is_available:
+                    return jsonify({
+                        'success': False,
+                        'message': 'This time slot has been marked unavailable by hospital staff.',
+                    }), 409
+
+                active_count = Appointment.query.filter(
+                    Appointment.id != appointment.id,
+                    Appointment.hospital_id == hospital.id,
+                    func.lower(Appointment.department) == dept_cfg.department.lower(),
+                    Appointment.date == new_date,
+                    Appointment.time_slot == new_time_slot,
+                    Appointment.status != 'Cancelled',
+                ).count()
+                if active_count >= dept_cfg.max_per_slot:
+                    return jsonify({
+                        'success': False,
+                        'message': 'This time slot is full. Please choose another slot.',
+                    }), 409
+
+            old_date_str = appointment.date.strftime('%B %d, %Y')
+            old_time_label = format_time_label(appointment.time_slot)
+
+            appointment.date = new_date
+            appointment.time_slot = new_time_slot
+            db.session.commit()
+
+        try:
+            user = User.query.get(session['user_id'])
+            notify_appointment_rescheduled(
+                user=user,
+                hospital=appointment.hospital,
+                department=dept_label or 'General Consultation',
+                appointment=appointment,
+                old_date_str=old_date_str,
+                old_time_label=old_time_label,
+                doctor=appointment.doctor,
+                async_mode=True,
+            )
+        except Exception as notify_err:
+            print(f"[WARN] Post-reschedule notification error: {notify_err}")
+
+        return jsonify({
+            'success': True,
+            'message': f'Appointment rescheduled to {new_date.isoformat()} at {format_time_label(new_time_slot)}.',
+            'appointment': appointment.to_dict(),
+        })
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'message': 'You already have an appointment for that date and time slot.',
+        }), 409
+    except Exception as e:
+        db.session.rollback()
+        print(f"[ERROR] reschedule_appointment failed: {e}")
+        return jsonify({'success': False, 'message': 'Failed to reschedule appointment'}), 500

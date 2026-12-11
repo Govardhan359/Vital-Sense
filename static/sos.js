@@ -108,7 +108,7 @@
                         <h3 style="margin:0;font-size:17px;font-weight:700;color:#ffffff;">Send an emergency alert to your emergency contacts?</h3>
                     </div>
                     <p style="margin:0 0 22px;font-size:13px;line-height:1.55;color:#cbd5e1;">
-                        Your saved Emergency Contacts will receive an immediate alert with your contact info, latest vitals, and current location (if allowed).
+                        Your saved Emergency Contacts will receive an immediate SOS email alert with your contact info, latest vitals, and current location (if allowed). Your own email will not be alerted.
                     </p>
                     <div style="display:flex;justify-content:flex-end;gap:10px;">
                         <button type="button" id="sosModalCancelBtn" style="padding:10px 18px;border-radius:999px;border:1px solid rgba(148,163,184,0.35);background:rgba(30,41,59,0.9);color:#e2e8f0;font-size:13px;font-weight:600;cursor:pointer;">Cancel</button>
@@ -140,41 +140,81 @@
         });
     }
 
-    function getOnClickCoordinates() {
+    function _readPositionOnce(options) {
         return new Promise((resolve) => {
-            if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-                resolve({});
-                return;
-            }
             let settled = false;
-            const finish = (coords) => {
+            const finish = (pos) => {
                 if (!settled) {
                     settled = true;
-                    resolve(coords);
+                    resolve(pos);
                 }
             };
-            const timer = setTimeout(() => finish({}), 3500);
+            const timer = setTimeout(() => finish(null), (options.timeout || 8000) + 500);
             try {
                 navigator.geolocation.getCurrentPosition(
                     (pos) => {
                         clearTimeout(timer);
                         if (pos && pos.coords) {
-                            finish({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                            finish({
+                                lat: pos.coords.latitude,
+                                lng: pos.coords.longitude,
+                                accuracy: pos.coords.accuracy,
+                            });
                         } else {
-                            finish({});
+                            finish(null);
                         }
                     },
-                    () => {
+                    (err) => {
                         clearTimeout(timer);
-                        finish({});
+                        finish({ _denied: Boolean(err && err.code === 1) });
                     },
-                    { enableHighAccuracy: false, timeout: 3000, maximumAge: 60000 }
+                    options
                 );
             } catch (_) {
                 clearTimeout(timer);
-                finish({});
+                finish(null);
             }
         });
+    }
+
+    async function getOnClickCoordinates() {
+        if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+            return {};
+        }
+        try {
+            if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+                const perm = await navigator.permissions.query({ name: 'geolocation' });
+                if (perm && perm.state === 'denied') {
+                    return {};
+                }
+            }
+        } catch (_) {
+            // Ignore Permissions API errors and still attempt getCurrentPosition
+        }
+
+        // Standard Windows/desktop-friendly lookup first (matches OP Appointments page)
+        const fastPos = await _readPositionOnce({
+            enableHighAccuracy: false,
+            timeout: 8000,
+            maximumAge: 300000,
+        });
+        if (fastPos && typeof fastPos.lat === 'number' && typeof fastPos.lng === 'number') {
+            return fastPos;
+        }
+        if (fastPos && fastPos._denied) {
+            return {};
+        }
+
+        // Fallback high-accuracy attempt if network location was unavailable
+        const precisePos = await _readPositionOnce({
+            enableHighAccuracy: true,
+            timeout: 5000,
+            maximumAge: 60000,
+        });
+        if (precisePos && typeof precisePos.lat === 'number' && typeof precisePos.lng === 'number') {
+            return precisePos;
+        }
+        return {};
     }
 
     window.triggerSOS = async function triggerSOS() {
@@ -199,11 +239,14 @@
         sosInFlight = true;
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = '<span>Sending SOS...</span>';
+            btn.innerHTML = '<span>Getting Location...</span>';
         }
 
         try {
             const coords = await getOnClickCoordinates();
+            if (btn) {
+                btn.innerHTML = '<span>Sending SOS...</span>';
+            }
             const resp = await fetch('/api/sos', {
                 method: 'POST',
                 credentials: 'include',

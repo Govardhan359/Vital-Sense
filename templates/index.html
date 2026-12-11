@@ -6,7 +6,7 @@
     <title>Vital Sense — Next-Gen Biometric Intelligence</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -30,7 +30,7 @@
         }
 
         body {
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
             background-color: var(--bg-base);
             min-height: 100vh;
             color: var(--text-main);
@@ -778,6 +778,98 @@
             stroke-width: 1.75;
         }
 
+        /* Multilingual Voice Chat UI */
+        #chatHistory, #chatInput {
+            font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        @keyframes vsPulseMic {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55), 0 0 0 0 rgba(0, 217, 255, 0.35); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0), 0 0 0 14px rgba(0, 217, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0), 0 0 0 0 rgba(0, 217, 255, 0); }
+        }
+        .voice-toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .voice-action-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .voice-mic-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 9px 15px;
+            border-radius: 999px;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            background: rgba(15, 23, 42, 0.9);
+            color: #E2E8F0;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .voice-mic-btn:hover:not(:disabled) {
+            border-color: rgba(0, 217, 255, 0.7);
+            color: #FFFFFF;
+        }
+        .voice-mic-btn.listening {
+            border-color: rgba(239, 68, 68, 0.85);
+            background: rgba(127, 29, 29, 0.75);
+            color: #FEE2E2;
+            animation: vsPulseMic 1.4s infinite;
+        }
+        .voice-mic-btn.processing {
+            border-color: rgba(0, 217, 255, 0.75);
+            background: rgba(8, 47, 73, 0.8);
+            color: #7DD3FC;
+            cursor: wait;
+        }
+        .voice-speaker-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            background: rgba(15, 23, 42, 0.75);
+            color: #7DD3FC;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .voice-speaker-btn:hover {
+            border-color: rgba(0, 217, 255, 0.75);
+            color: #FFFFFF;
+        }
+        .voice-mic-btn:focus-visible,
+        .voice-speaker-btn:focus-visible,
+        #voiceStopBtn:focus-visible,
+        #voiceAutoRead:focus-visible {
+            outline: 2px solid #00D9FF;
+            outline-offset: 2px;
+        }
+        .voice-toast {
+            display: none;
+            margin-top: 8px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .voice-toast.show {
+            display: block;
+        }
+
         @media (max-width: 860px) {
             .navbar {
                 flex-direction: column;
@@ -1029,6 +1121,126 @@
                             </div>
                             <div class="empty-state-title">No scheduled prescriptions</div>
                             <div class="empty-state-text">Add your prescription reminders to stay on track</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Medication Reminders & n8n Email Automation Section -->
+                <div class="card full-width" id="medicationRemindersSection">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">
+                                <i data-lucide="alarm-clock" class="icon-md"></i>
+                                <span>Medication Reminders</span>
+                            </h2>
+                            <p class="card-subtitle">Automated email alerts before each dose (enter the schedule instructed by your healthcare professional)</p>
+                        </div>
+                    </div>
+
+                    <div class="message" id="mrFormMessage"></div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:24px;align-items:start;">
+                        <form id="mrForm" onsubmit="submitMedicationReminder(event)" style="background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.16);border-radius:14px;padding:18px;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                                <h3 id="mrFormModeTitle" style="margin:0;font-size:15px;font-weight:700;color:#F8FAFC;">Add Medication Reminder</h3>
+                                <span style="font-size:11px;color:#38BDF8;font-weight:600;">Asia/Kolkata</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="mrMedName">Medication Name</label>
+                                <input type="text" id="mrMedName" required maxlength="150" placeholder="Enter medication name as instructed">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="mrDosage">Dosage (Optional)</label>
+                                <input type="text" id="mrDosage" maxlength="100" placeholder="Optional patient-entered dosage">
+                            </div>
+
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                                <div class="form-group">
+                                    <label for="mrTime">Scheduled Medication Time</label>
+                                    <input type="time" id="mrTime" required value="20:00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="mrLeadTime">Reminder Lead Time (Min)</label>
+                                    <input type="number" id="mrLeadTime" min="0" max="180" value="15" required>
+                                </div>
+                            </div>
+                            <div id="mrTimePreview" style="font-size:12px;color:#38BDF8;margin:-6px 0 12px;font-weight:600;"></div>
+
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                                <div class="form-group">
+                                    <label for="mrStartDate">Start Date</label>
+                                    <input type="date" id="mrStartDate" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="mrEndDate">End Date (Optional)</label>
+                                    <input type="date" id="mrEndDate">
+                                </div>
+                            </div>
+
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                                <div class="form-group">
+                                    <label for="mrRepeatType">Repeat Frequency</label>
+                                    <select id="mrRepeatType">
+                                        <option value="daily">Every day</option>
+                                        <option value="weekdays">Selected weekdays</option>
+                                        <option value="once">One-time reminder</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="mrTimezone">Timezone</label>
+                                    <select id="mrTimezone">
+                                        <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                                        <option value="UTC">UTC</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div id="mrWeekdaysBox" class="form-group" style="display:none;">
+                                <label>Selected Weekdays</label>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+                                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;background:rgba(30,41,59,0.8);padding:5px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.25);"><input type="checkbox" name="mrWeekday" value="Mon" style="width:auto;"> Mon</label>
+                                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;background:rgba(30,41,59,0.8);padding:5px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.25);"><input type="checkbox" name="mrWeekday" value="Tue" style="width:auto;"> Tue</label>
+                                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;background:rgba(30,41,59,0.8);padding:5px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.25);"><input type="checkbox" name="mrWeekday" value="Wed" style="width:auto;"> Wed</label>
+                                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;background:rgba(30,41,59,0.8);padding:5px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.25);"><input type="checkbox" name="mrWeekday" value="Thu" style="width:auto;"> Thu</label>
+                                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;background:rgba(30,41,59,0.8);padding:5px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.25);"><input type="checkbox" name="mrWeekday" value="Fri" style="width:auto;"> Fri</label>
+                                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;background:rgba(30,41,59,0.8);padding:5px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.25);"><input type="checkbox" name="mrWeekday" value="Sat" style="width:auto;"> Sat</label>
+                                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;background:rgba(30,41,59,0.8);padding:5px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.25);"><input type="checkbox" name="mrWeekday" value="Sun" style="width:auto;"> Sun</label>
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:8px;">
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;">
+                                    <input type="checkbox" id="mrEmailEnabled" checked style="width:auto;">
+                                    <span>Email notification enabled</span>
+                                </label>
+                            </div>
+
+                            <div class="form-group">
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:#94A3B8;">
+                                    <input type="checkbox" id="mrIncludeDetails" style="width:auto;">
+                                    <span>Include medication name &amp; dosage in email body (off by default for privacy)</span>
+                                </label>
+                            </div>
+
+                            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                <button type="submit" class="liquid-btn" style="flex:1;">
+                                    <i data-lucide="bell-plus" class="icon-sm"></i>
+                                    <span id="mrSubmitBtnText">Save Reminder</span>
+                                </button>
+                                <button type="button" id="mrCancelEditBtn" class="metal-btn" style="display:none;" onclick="cancelEditMedicationReminder()">
+                                    <span>Cancel</span>
+                                </button>
+                            </div>
+                        </form>
+
+                        <div>
+                            <h3 style="margin:0 0 12px;font-size:15px;font-weight:700;color:#F8FAFC;">Your Medication Schedules</h3>
+                            <div class="med-list" id="mrList"></div>
+
+                            <h3 style="margin:22px 0 10px;font-size:15px;font-weight:700;color:#F8FAFC;">Delivery History &amp; Status</h3>
+                            <div id="mrHistoryList"></div>
                         </div>
                     </div>
                 </div>
@@ -1459,6 +1671,9 @@
 
         // Navigation
         function navigateTo(page) {
+            if (typeof window.stopWellnessVoice === 'function') {
+                window.stopWellnessVoice();
+            }
             document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
             
@@ -1530,14 +1745,14 @@
                         const alertItems = data.alerts.map(a => `<li>${a.message}</li>`).join('');
                         const alertChannels = [];
                         if (data.emailConfigured && data.recipientsCount > 0) {
-                            alertChannels.push(`${data.resendConfigured ? 'Resend' : 'Email'} (${data.recipientsCount})`);
+                            alertChannels.push(`Email (${data.recipientsCount})`);
                         }
                         if (data.telegramConfigured) {
                             alertChannels.push('Telegram');
                         }
                         const alertNote = alertChannels.length > 0
                             ? `Emergency alerts dispatched ${alertChannels.length > 1 ? 'in parallel ' : ''}via ${alertChannels.join(' & ')}.`
-                            : 'Threshold exceeded — configure RESEND_API_KEY or TELEGRAM_BOT_TOKEN in .env (and add an email in Profile) to deliver alerts.';
+                            : 'Threshold exceeded — configure MAIL_USERNAME / MAIL_PASSWORD or TELEGRAM_BOT_TOKEN in .env (and add an email in Profile) to deliver alerts.';
                         if (banner) {
                             banner.style.display = 'block';
                             banner.innerHTML = `
@@ -1786,27 +2001,44 @@
                             <span><strong>AI Companion:</strong> Hello! Ask me anything regarding your telemetry, sleep optimization, medication interactions, or stress reduction.</span>
                         </p>
                     </div>
-                    <div style="display:flex; gap:8px; margin-bottom:10px; align-items:center;">
-                        <select id="targetLang" style="background:rgba(15,23,42,0.9);color:#F1F5F9;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);font-size:12px;">
+                    <div class="voice-toolbar">
+                        <select id="targetLang" aria-label="Select chat and voice language" style="background:rgba(15,23,42,0.9);color:#F1F5F9;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);font-size:12px;">
                             <option value="">Auto (Match Input Language)</option>
                             <option value="en">English</option>
-                            <option value="es">Spanish</option>
-                            <option value="fr">French</option>
-                            <option value="hi">Hindi</option>
-                            <option value="zh">Chinese</option>
+                            <option value="te">తెలుగు (Telugu)</option>
+                            <option value="hi">हिन्दी (Hindi)</option>
                         </select>
-                        <button id="clearChat" class="metal-btn">
+                        <button type="button" id="clearChat" class="metal-btn" aria-label="Clear chat history">
                             <i data-lucide="rotate-ccw" class="icon-xs"></i>
                             <span>Clear History</span>
                         </button>
+                        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#CBD5E1; cursor:pointer; padding:4px 8px; border-radius:8px; background:rgba(15,23,42,0.65); border:1px solid rgba(255,255,255,0.08);">
+                            <input type="checkbox" id="voiceAutoRead" style="width:auto; cursor:pointer;" aria-label="Read replies aloud">
+                            <span>Read replies aloud</span>
+                        </label>
+                        <button type="button" id="voiceStopBtn" class="metal-btn" aria-label="Stop speech output" style="display:none;">
+                            <i data-lucide="square" class="icon-xs"></i>
+                            <span>Stop</span>
+                        </button>
                     </div>
-                    <textarea id="chatInput" rows="3" placeholder="Ask about biometric readings, nutrition, or wellness..."></textarea>
-                    <div style="display:flex; justify-content:flex-end; margin-top:10px;">
-                        <button id="sendChat" class="liquid-btn">
+                    <textarea id="chatInput" rows="3" placeholder="Ask about biometric readings, nutrition, or wellness..." aria-label="Wellness question input"></textarea>
+                    <div class="voice-action-bar">
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <button type="button" id="voiceMicBtn" class="voice-mic-btn" aria-label="Start voice input" aria-pressed="false">
+                                <i data-lucide="mic" class="icon-sm"></i>
+                                <span id="voiceMicLabel">Voice Input</span>
+                            </button>
+                            <span id="voiceStatusLabel" style="font-size:12px; color:#94A3B8;" aria-live="polite"></span>
+                        </div>
+                        <button type="button" id="sendChat" class="liquid-btn" aria-label="Send wellness query">
                             <span>Send Query</span>
                             <i data-lucide="send" class="icon-sm"></i>
                         </button>
                     </div>
+                    <div id="voicePrivacyNote" style="font-size:11px; color:#94A3B8; margin-top:8px;">
+                        Voice input uses your microphone. Audio is processed to produce text and is not stored. Microphone access requires HTTPS or localhost.
+                    </div>
+                    <div id="voiceToast" class="voice-toast" role="status" aria-live="polite"></div>
                 </div>
             `;
 
@@ -2183,7 +2415,8 @@
             }, 30000);
         });
     </script>
-    <script src="/static/sos.js"></script>
-    <script src="/static/wellness_chat.js"></script>
+    <script src="/static/sos.js?v=4"></script>
+    <script src="/static/medication_reminders.js?v=1"></script>
+    <script src="/static/wellness_chat.js?v=2"></script>
 </body>
 </html>
