@@ -605,8 +605,16 @@
                         </div>
                     </form>
 
-                    <!-- Staff Login Form (ONLY 3 fields; never remembered/pre-filled) -->
+                    <!-- Staff Login Form (Hospital ID + Hospital Name + Hospital Location; no certificate) -->
                     <form id="staffLoginForm" onsubmit="handleStaffLogin(event)" autocomplete="off" style="display:none;">
+                        <div class="form-group">
+                            <label for="staffLoginHospitalId">
+                                <i data-lucide="hash" class="icon-sm"></i>
+                                Hospital ID
+                            </label>
+                            <input type="text" id="staffLoginHospitalId" name="hospital_id" autocomplete="off" required placeholder="e.g. HOSP-CITY01" style="text-transform: uppercase;">
+                        </div>
+
                         <div class="form-group">
                             <label for="staffLoginHospitalName">
                                 <i data-lucide="building-2" class="icon-sm"></i>
@@ -621,26 +629,6 @@
                                 Hospital Location
                             </label>
                             <input type="text" id="staffLoginHospitalLocation" name="hospital_location" autocomplete="off" required placeholder="City / Branch location">
-                        </div>
-
-                        <div class="form-group">
-                            <label>
-                                <i data-lucide="file-badge" class="icon-sm"></i>
-                                Hospital-Provided Certificate
-                            </label>
-                            <input type="file" id="staffLoginCertInput" accept=".pdf,.jpg,.jpeg,.png" style="display:none;">
-                            <div id="staffLoginDropzone" class="cert-dropzone" tabindex="0">
-                                <div class="cert-dropzone-icon"><i data-lucide="upload-cloud" class="icon-lg"></i></div>
-                                <div class="cert-dropzone-title">Drag &amp; drop certificate or click to upload</div>
-                                <div class="cert-dropzone-hint">PDF, JPG, JPEG, or PNG • Max 5 MB</div>
-                            </div>
-                            <div id="staffLoginCertPreview" class="cert-file-preview">
-                                <div class="cert-file-meta">
-                                    <i data-lucide="file-check" class="icon-sm" style="color:#38BDF8;flex-shrink:0;"></i>
-                                    <span id="staffLoginCertName" class="cert-file-name"></span>
-                                </div>
-                                <button type="button" class="cert-remove-btn" onclick="clearCertFile('login')">Remove</button>
-                            </div>
                         </div>
 
                         <button type="submit" class="liquid-btn">
@@ -716,7 +704,14 @@
                         </div>
                     </form>
 
-                    <!-- Staff Registration Form (ONLY 3 fields) -->
+                    <!-- Staff Registration Form (Adding new hospital requires certificate upload) -->
+                    <div id="generatedHospitalIdBox" style="display:none; margin-bottom:16px; padding:12px 14px; border-radius:12px; background:rgba(0,217,255,0.1); border:1px solid rgba(0,217,255,0.35);">
+                        <div style="font-size:11px; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">Generated Hospital ID (Save for Login)</div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                            <strong id="generatedHospitalIdValue" style="font-family:'Space Grotesk',sans-serif; font-size:18px; color:#38BDF8; letter-spacing:0.5px;"></strong>
+                            <button type="button" class="cert-remove-btn" style="background:rgba(0,217,255,0.18); border-color:rgba(0,217,255,0.45); color:#E0F2FE;" onclick="copyGeneratedHospitalId()">Copy ID</button>
+                        </div>
+                    </div>
                     <form id="staffRegisterForm" onsubmit="handleStaffRegister(event)" autocomplete="off" style="display:none;">
                         <div class="form-group">
                             <label for="staffRegHospitalName">
@@ -870,7 +865,7 @@
         const MAX_CERT_BYTES = 5 * 1024 * 1024;
         const ALLOWED_EXTS = ['pdf', 'jpg', 'jpeg', 'png'];
         let currentRole = 'patient';
-        const selectedCertFiles = { login: null, register: null };
+        const selectedCertFiles = { register: null };
 
         function setRole(role) {
             currentRole = role === 'staff' ? 'staff' : 'patient';
@@ -899,6 +894,8 @@
             document.getElementById('staffLoginForm').style.display = currentRole === 'staff' ? 'block' : 'none';
             document.getElementById('registerForm').style.display = currentRole === 'patient' ? 'block' : 'none';
             document.getElementById('staffRegisterForm').style.display = currentRole === 'staff' ? 'block' : 'none';
+            const idBox = document.getElementById('generatedHospitalIdBox');
+            if (idBox && currentRole !== 'staff') idBox.style.display = 'none';
 
             clearMessage('loginMessage');
             clearMessage('registerMessage');
@@ -959,32 +956,33 @@
         }
 
         function setCertFile(mode, file) {
-            const msgId = mode === 'login' ? 'loginMessage' : 'registerMessage';
+            const msgId = 'registerMessage';
             if (!validateCertClient(file, msgId)) {
                 clearCertFile(mode);
                 return;
             }
             clearMessage(msgId);
             selectedCertFiles[mode] = file;
-            const previewEl = document.getElementById(mode === 'login' ? 'staffLoginCertPreview' : 'staffRegCertPreview');
-            const nameEl = document.getElementById(mode === 'login' ? 'staffLoginCertName' : 'staffRegCertName');
+            const previewEl = document.getElementById('staffRegCertPreview');
+            const nameEl = document.getElementById('staffRegCertName');
             nameEl.textContent = `${file.name} (${formatBytes(file.size)})`;
             previewEl.classList.add('visible');
         }
 
         function clearCertFile(mode) {
             selectedCertFiles[mode] = null;
-            const inputEl = document.getElementById(mode === 'login' ? 'staffLoginCertInput' : 'staffRegCertInput');
-            const previewEl = document.getElementById(mode === 'login' ? 'staffLoginCertPreview' : 'staffRegCertPreview');
-            const nameEl = document.getElementById(mode === 'login' ? 'staffLoginCertName' : 'staffRegCertName');
+            const inputEl = document.getElementById('staffRegCertInput');
+            const previewEl = document.getElementById('staffRegCertPreview');
+            const nameEl = document.getElementById('staffRegCertName');
             if (inputEl) inputEl.value = '';
             if (nameEl) nameEl.textContent = '';
             if (previewEl) previewEl.classList.remove('visible');
         }
 
         function setupDropzone(mode) {
-            const dropzone = document.getElementById(mode === 'login' ? 'staffLoginDropzone' : 'staffRegDropzone');
-            const inputEl = document.getElementById(mode === 'login' ? 'staffLoginCertInput' : 'staffRegCertInput');
+            const dropzone = document.getElementById('staffRegDropzone');
+            const inputEl = document.getElementById('staffRegCertInput');
+            if (!dropzone || !inputEl) return;
 
             dropzone.addEventListener('click', () => inputEl.click());
             dropzone.addEventListener('keydown', (e) => {
@@ -1012,6 +1010,15 @@
                     setCertFile(mode, e.dataTransfer.files[0]);
                 }
             });
+        }
+
+        function copyGeneratedHospitalId() {
+            const val = document.getElementById('generatedHospitalIdValue').textContent.trim();
+            if (!val) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(val);
+            }
+            showMessage('registerMessage', `Copied Hospital ID ${val} to clipboard.`, 'success');
         }
 
         async function handleLogin(event) {
@@ -1096,20 +1103,15 @@
 
         async function handleStaffLogin(event) {
             event.preventDefault();
+            const hospitalId = document.getElementById('staffLoginHospitalId').value.trim().toUpperCase();
             const hospitalName = document.getElementById('staffLoginHospitalName').value.trim();
             const hospitalLocation = document.getElementById('staffLoginHospitalLocation').value.trim();
-            const certFile = selectedCertFiles.login;
             const loadingEl = document.getElementById('staffLoginLoading');
 
-            if (!hospitalName || !hospitalLocation || !certFile) {
-                showMessage('loginMessage', 'Please enter Hospital Name, Hospital Location, and upload your certificate.', 'error');
+            if (!hospitalId || !hospitalName || !hospitalLocation) {
+                showMessage('loginMessage', 'Please enter Hospital ID, Hospital Name, and Hospital Location.', 'error');
                 return;
             }
-
-            const formData = new FormData();
-            formData.append('hospital_name', hospitalName);
-            formData.append('hospital_location', hospitalLocation);
-            formData.append('certificate', certFile);
 
             loadingEl.style.display = 'block';
 
@@ -1117,7 +1119,12 @@
                 const response = await fetch('/api/staff/login', {
                     method: 'POST',
                     credentials: 'include',
-                    body: formData,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        hospital_id: hospitalId,
+                        hospital_name: hospitalName,
+                        hospital_location: hospitalLocation,
+                    }),
                 });
                 const data = await response.json();
 
@@ -1140,6 +1147,8 @@
             const hospitalLocation = document.getElementById('staffRegHospitalLocation').value.trim();
             const certFile = selectedCertFiles.register;
             const loadingEl = document.getElementById('staffRegisterLoading');
+            const idBox = document.getElementById('generatedHospitalIdBox');
+            const idVal = document.getElementById('generatedHospitalIdValue');
 
             if (!hospitalName || !hospitalLocation || !certFile) {
                 showMessage('registerMessage', 'Please enter Hospital Name, Hospital Location, and upload your certificate.', 'error');
@@ -1152,6 +1161,7 @@
             formData.append('certificate', certFile);
 
             loadingEl.style.display = 'block';
+            if (idBox) idBox.style.display = 'none';
 
             try {
                 const response = await fetch('/api/staff/register', {
@@ -1163,6 +1173,10 @@
 
                 if (response.ok && data.success) {
                     showMessage('registerMessage', data.message, 'success');
+                    if (data.hospital_id && idBox && idVal) {
+                        idVal.textContent = data.hospital_id;
+                        idBox.style.display = 'block';
+                    }
                     document.getElementById('staffRegisterForm').reset();
                     clearCertFile('register');
                 } else {
@@ -1176,12 +1190,10 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            setupDropzone('login');
             setupDropzone('register');
 
             // Ensure staff login fields are never pre-filled
             document.getElementById('staffLoginForm').reset();
-            clearCertFile('login');
 
             // Restore selected role toggle if page reloaded (e.g. ?role=staff or sessionStorage)
             const params = new URLSearchParams(window.location.search);

@@ -416,6 +416,7 @@
                 <table>
                     <thead>
                         <tr>
+                            <th>Hospital ID</th>
                             <th>Hospital Name</th>
                             <th>Hospital Location</th>
                             <th>Submitted Date</th>
@@ -425,7 +426,7 @@
                     </thead>
                     <tbody id="registrationsTableBody">
                         <tr>
-                            <td colspan="5" style="text-align:center; color:#94A3B8; padding:28px;">Loading registrations...</td>
+                            <td colspan="6" style="text-align:center; color:#94A3B8; padding:28px;">Loading registrations...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -522,7 +523,7 @@
                 const items = data.registrations || [];
 
                 if (!data.success || items.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94A3B8; padding:28px;">No staff registrations found.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94A3B8; padding:28px;">No staff registrations found.</td></tr>';
                     return;
                 }
 
@@ -534,6 +535,7 @@
 
                     return `
                         <tr>
+                            <td><code style="color:#38BDF8; font-weight:700;">${escapeHtml(item.hospital_id || '-')}</code></td>
                             <td><strong>${escapeHtml(item.hospital_name)}</strong></td>
                             <td>${escapeHtml(item.hospital_location)}</td>
                             <td style="color:#94A3B8;">${escapeHtml(submitted)}</td>
@@ -566,7 +568,7 @@
                 }).join('');
                 if (window.lucide) lucide.createIcons();
             } catch (err) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#F87171; padding:28px;">Failed to load registrations.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#F87171; padding:28px;">Failed to load registrations.</td></tr>';
             }
         }
 

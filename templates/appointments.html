@@ -1076,10 +1076,13 @@
 
                     <!-- Available Time Slots -->
                     <div class="form-group full">
-                        <label>
-                            <i data-lucide="clock" class="icon-xs"></i>
-                            Available Time Slots
-                        </label>
+                        <div class="label-row">
+                            <label>
+                                <i data-lucide="clock" class="icon-xs"></i>
+                                Available Time Slots
+                            </label>
+                            <span id="patientLiveClock" class="loc-chip detecting"></span>
+                        </div>
                         <div id="slotsContainer" class="slots-container">
                             <span class="slots-hint">
                                 <i data-lucide="info" class="icon-sm" style="color:#38BDF8;"></i>
@@ -1404,7 +1407,7 @@
                     url += `&lat=${encodeURIComponent(userCoords.lat)}&lng=${encodeURIComponent(userCoords.lng)}`;
                 }
 
-                const resp = await fetch(url, { credentials: 'include' });
+                const resp = await fetch(url, { credentials: 'include', cache: 'no-store' });
                 if (resp.status === 401) {
                     window.location.href = '/auth.html';
                     return;
@@ -1433,11 +1436,15 @@
             }
         }
 
-        async function loadSlots() {
+        async function loadSlots(options = {}) {
+            const silent = Boolean(options && options.silent);
             const department = document.getElementById('departmentSelect').value;
             const hospitalId = document.getElementById('hospitalSelect').value;
             const dateVal = document.getElementById('appointmentDate').value;
-            document.getElementById('selectedTimeSlot').value = '';
+            const previousSelected = silent ? document.getElementById('selectedTimeSlot').value : '';
+            if (!silent) {
+                document.getElementById('selectedTimeSlot').value = '';
+            }
 
             if (!department || !hospitalId || !dateVal) {
                 resetSlots('Select a department, hospital, and date to view available OPD time slots.');
@@ -1445,17 +1452,19 @@
             }
 
             const container = document.getElementById('slotsContainer');
-            container.innerHTML = `
-                <span class="slots-hint">
-                    <i data-lucide="loader-2" class="icon-sm spin" style="color:#00D9FF;"></i>
-                    Checking OPD time slot availability...
-                </span>
-            `;
-            refreshIcons();
+            if (!silent) {
+                container.innerHTML = `
+                    <span class="slots-hint">
+                        <i data-lucide="loader-2" class="icon-sm spin" style="color:#00D9FF;"></i>
+                        Checking OPD time slot availability...
+                    </span>
+                `;
+                refreshIcons();
+            }
 
             try {
                 const url = `/api/appointments/slots?hospital_id=${encodeURIComponent(hospitalId)}&department=${encodeURIComponent(department)}&date=${encodeURIComponent(dateVal)}`;
-                const resp = await fetch(url, { credentials: 'include' });
+                const resp = await fetch(url, { credentials: 'include', cache: 'no-store' });
                 if (resp.status === 401) {
                     window.location.href = '/auth.html';
                     return;
@@ -1464,7 +1473,7 @@
 
                 if (!data.success) {
                     resetSlots(data.message || 'Unable to load slots.');
-                    showToast(data.message || 'Unable to load slots.', 'error');
+                    if (!silent) showToast(data.message || 'Unable to load slots.', 'error');
                     return;
                 }
 
@@ -1473,17 +1482,26 @@
                     return;
                 }
 
+                let keptSelection = false;
                 container.innerHTML = data.slots.map(slot => {
                     const disabled = !slot.available;
                     let suffix = '';
                     if (slot.already_booked) suffix = ' (Booked)';
+                    else if (slot.closed_by_staff) suffix = ' (Unavailable)';
                     else if (slot.full) suffix = ' (Full)';
                     else if (slot.past) suffix = ' (Passed)';
+                    else if (typeof slot.max_per_slot === 'number' && typeof slot.booked_count === 'number') {
+                        const left = Math.max(0, slot.max_per_slot - slot.booked_count);
+                        suffix = ` • ${left} left`;
+                    }
+
+                    const isSelected = Boolean(previousSelected && previousSelected === slot.time && slot.available);
+                    if (isSelected) keptSelection = true;
 
                     return `
                         <button
                             type="button"
-                            class="slot-chip"
+                            class="slot-chip${isSelected ? ' selected' : ''}"
                             data-slot="${escapeHtml(slot.time)}"
                             ${disabled ? 'disabled' : ''}
                             onclick="selectSlot(this, '${escapeHtml(slot.time)}')"
@@ -1493,10 +1511,17 @@
                         </button>
                     `;
                 }).join('');
+
+                if (previousSelected && !keptSelection) {
+                    document.getElementById('selectedTimeSlot').value = '';
+                    showToast('Your previously selected slot is no longer available. Please pick another slot.', 'error');
+                }
                 refreshIcons();
             } catch (err) {
-                resetSlots('Failed to fetch slots. Please try again.');
-                showToast('Connection error while fetching time slots.', 'error');
+                if (!silent) {
+                    resetSlots('Failed to fetch slots. Please try again.');
+                    showToast('Connection error while fetching time slots.', 'error');
+                }
             }
         }
 
@@ -1568,20 +1593,23 @@
             }
         }
 
-        async function loadMyAppointments() {
+        async function loadMyAppointments(options = {}) {
+            const silent = Boolean(options && options.silent);
             const listEl = document.getElementById('myAppointmentsList');
-            listEl.innerHTML = `
-                <div class="empty-state">
-                    <div class="empty-state-icon">
-                        <i data-lucide="loader-2" class="icon-xl spin"></i>
+            if (!silent) {
+                listEl.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">
+                            <i data-lucide="loader-2" class="icon-xl spin"></i>
+                        </div>
+                        <div class="empty-state-title">Loading your appointments...</div>
                     </div>
-                    <div class="empty-state-title">Loading your appointments...</div>
-                </div>
-            `;
-            refreshIcons();
+                `;
+                refreshIcons();
+            }
 
             try {
-                const resp = await fetch('/api/appointments/my', { credentials: 'include' });
+                const resp = await fetch('/api/appointments/my', { credentials: 'include', cache: 'no-store' });
                 if (resp.status === 401) {
                     window.location.href = '/auth.html';
                     return;
@@ -1714,6 +1742,21 @@
             }
         }
 
+        function updatePatientLiveClock() {
+            const el = document.getElementById('patientLiveClock');
+            if (!el) return;
+            const now = new Date();
+            el.innerHTML = `<i data-lucide="clock" class="icon-xs"></i><span>Current Time: ${escapeHtml(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</span>`;
+        }
+
+        function syncAppointmentView() {
+            updatePatientLiveClock();
+            loadMyAppointments({ silent: true });
+            if (document.getElementById('hospitalSelect').value && document.getElementById('appointmentDate').value) {
+                loadSlots({ silent: true });
+            }
+        }
+
         window.addEventListener('load', async () => {
             const dateInput = document.getElementById('appointmentDate');
             const todayIso = getLocalTodayIso();
@@ -1733,10 +1776,18 @@
                 loadSlots();
             });
 
+            updatePatientLiveClock();
             refreshIcons();
             requestUserLocation(true);
             await loadUserInfo();
             await loadMyAppointments();
+
+            // Reflect staff slot/schedule/status updates & elapsed clock changes in real time
+            window.addEventListener('focus', syncAppointmentView);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) syncAppointmentView();
+            });
+            setInterval(syncAppointmentView, 15000);
         });
     </script>
 </body>

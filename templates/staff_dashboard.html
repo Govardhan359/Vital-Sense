@@ -160,7 +160,7 @@
         }
 
         .page-container {
-            max-width: 1200px;
+            max-width: 1260px;
             margin: 30px auto 0;
             padding: 0 20px 60px;
             position: relative;
@@ -181,13 +181,13 @@
             backdrop-filter: blur(24px);
             -webkit-backdrop-filter: blur(24px);
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 35px rgba(0, 217, 255, 0.06);
-            margin-bottom: 28px;
+            margin-bottom: 24px;
         }
 
         .hero-inner-frame {
             border: 1px solid #27272a;
             border-radius: 18px;
-            padding: 32px 28px;
+            padding: 28px;
             background: radial-gradient(circle at 50% 0%, rgba(0, 217, 255, 0.1), transparent 70%);
             display: flex;
             justify-content: space-between;
@@ -217,7 +217,7 @@
 
         .hero-title {
             font-family: 'Space Grotesk', sans-serif;
-            font-size: clamp(1.6rem, 3vw, 2.4rem);
+            font-size: clamp(1.6rem, 3vw, 2.3rem);
             font-weight: 800;
             letter-spacing: -0.03em;
             color: #FFFFFF;
@@ -267,9 +267,11 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
             padding-bottom: 14px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            gap: 12px;
+            flex-wrap: wrap;
         }
 
         .card-title {
@@ -288,19 +290,272 @@
             margin-top: 4px;
         }
 
-        /* Structured placeholders for upcoming Token Management modules */
+        .metal-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 7px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
+            color: #F1F5F9;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.2s ease;
+        }
+
+        .metal-btn:hover:not(:disabled) {
+            background: linear-gradient(180deg, #334155 0%, #1E293B 100%);
+            border-color: rgba(0, 217, 255, 0.45);
+        }
+
+        .metal-btn-success {
+            background: linear-gradient(180deg, #065F46 0%, #064E3B 100%);
+            border-color: rgba(16, 185, 129, 0.45);
+            color: #D1FAE5;
+        }
+
+        .metal-btn-success:hover:not(:disabled) {
+            background: linear-gradient(180deg, #047857 0%, #065F46 100%);
+            border-color: rgba(16, 185, 129, 0.75);
+        }
+
+        .metal-btn-danger {
+            background: linear-gradient(180deg, #991B1B 0%, #7F1D1D 100%);
+            border-color: rgba(239, 68, 68, 0.4);
+            color: #FEE2E2;
+        }
+
+        .metal-btn-danger:hover:not(:disabled) {
+            background: linear-gradient(180deg, #B91C1C 0%, #991B1B 100%);
+            border-color: rgba(239, 68, 68, 0.7);
+        }
+
+        .liquid-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 22px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.2), rgba(16, 185, 129, 0.2));
+            color: #FFFFFF;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.25s ease;
+        }
+
+        .liquid-btn:hover:not(:disabled) {
+            transform: scale(1.02);
+            box-shadow: 0 0 20px rgba(0, 217, 255, 0.4);
+        }
+
+        /* Filters & Inputs */
+        .filter-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+            align-items: end;
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 5px;
+            color: #CBD5E1;
+            font-weight: 500;
+            font-size: 12px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(10, 14, 26, 0.85);
+            border-radius: 10px;
+            font-size: 13px;
+            color: #F8FAFC;
+            font-family: inherit;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #00D9FF;
+            box-shadow: 0 0 0 2px rgba(0, 217, 255, 0.18);
+        }
+
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1) opacity(0.8);
+            cursor: pointer;
+        }
+
+        /* Appointments Table */
+        .table-wrap { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th {
+            text-align: left;
+            padding: 11px 12px;
+            color: var(--text-muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        td {
+            padding: 13px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            vertical-align: middle;
+        }
+
+        tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+        .dept-pill {
+            background: rgba(0, 217, 255, 0.14);
+            color: #38BDF8;
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            padding: 2px 9px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .status-pill.Pending { background: rgba(245, 158, 11, 0.16); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.35); }
+        .status-pill.Confirmed { background: rgba(0, 217, 255, 0.16); color: #38BDF8; border: 1px solid rgba(0, 217, 255, 0.35); }
+        .status-pill.Completed { background: rgba(16, 185, 129, 0.16); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.35); }
+        .status-pill.Cancelled { background: rgba(239, 68, 68, 0.16); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+
+        .actions-cell { display: flex; gap: 6px; flex-wrap: wrap; }
+
+        /* Staff Slot Availability Chips */
+        .slot-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .slots-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 16px;
+            border-radius: 12px;
+            background: rgba(10, 14, 26, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            min-height: 70px;
+            align-items: center;
+        }
+
+        .staff-slot-chip {
+            padding: 9px 14px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.2s ease;
+        }
+
+        .staff-slot-chip.open {
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            color: #6EE7B7;
+        }
+
+        .staff-slot-chip.open:hover {
+            background: rgba(16, 185, 129, 0.25);
+            transform: translateY(-1px);
+        }
+
+        .staff-slot-chip.closed {
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px dashed rgba(239, 68, 68, 0.45);
+            color: #FCA5A5;
+        }
+
+        .staff-slot-chip.closed:hover:not(:disabled) {
+            background: rgba(239, 68, 68, 0.2);
+        }
+
+        .staff-slot-chip.past,
+        .staff-slot-chip:disabled {
+            background: rgba(15, 23, 42, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            color: #64748B;
+            opacity: 0.55;
+            cursor: not-allowed;
+            text-decoration: line-through;
+        }
+
+        .slot-count-badge {
+            padding: 1px 6px;
+            border-radius: 9999px;
+            font-size: 10px;
+            background: rgba(0, 0, 0, 0.35);
+            color: #E2E8F0;
+        }
+
+        .schedule-box {
+            margin-top: 18px;
+            padding: 16px;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .schedule-box-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #E2E8F0;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Token Management Placeholder */
         .token-module-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: 16px;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
         }
 
         .token-slot-box {
             background: rgba(15, 23, 42, 0.55);
             border: 1px dashed rgba(255, 255, 255, 0.12);
             border-radius: 14px;
-            padding: 20px;
+            padding: 18px;
             text-align: center;
         }
 
@@ -310,52 +565,68 @@
             text-transform: uppercase;
             letter-spacing: 0.5px;
             font-weight: 600;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
         }
 
         .token-slot-box .value {
             font-family: 'Space Grotesk', sans-serif;
-            font-size: 24px;
+            font-size: 22px;
             font-weight: 700;
             color: #38BDF8;
         }
 
         .empty-state {
             text-align: center;
-            padding: 36px 16px;
+            padding: 30px 16px;
             background: rgba(10, 14, 26, 0.55);
             border: 1px solid rgba(255, 255, 255, 0.05);
             border-radius: 14px;
             color: var(--text-muted);
         }
 
-        .empty-state-icon {
-            margin-bottom: 12px;
-            color: #38BDF8;
-            display: flex;
-            justify-content: center;
-            opacity: 0.85;
-        }
-
         .empty-state-title {
-            font-size: 17px;
+            font-size: 16px;
             font-weight: 700;
             color: #F8FAFC;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }
 
         .empty-state-text {
             font-size: 13px;
             max-width: 480px;
             margin: 0 auto;
-            line-height: 1.5;
         }
+
+        .toast-container {
+            position: fixed;
+            top: 84px;
+            right: 24px;
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 380px;
+        }
+
+        .toast {
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(18px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+        }
+
+        .toast.success { background: rgba(6, 30, 24, 0.92); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.45); }
+        .toast.error { background: rgba(35, 10, 16, 0.92); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.45); }
 
         .icon-xs { width: 14px; height: 14px; stroke-width: 2; }
         .icon-sm { width: 16px; height: 16px; stroke-width: 2; }
         .icon-md { width: 20px; height: 20px; stroke-width: 2; }
         .icon-lg { width: 26px; height: 26px; stroke-width: 2; }
-        .icon-xl { width: 40px; height: 40px; stroke-width: 1.75; }
 
         @media (max-width: 860px) {
             .navbar { flex-direction: column; gap: 12px; padding: 12px 16px; }
@@ -365,6 +636,7 @@
 </head>
 <body>
     <canvas id="webgl-bg"></canvas>
+    <div id="toastContainer" class="toast-container"></div>
 
     <nav class="navbar">
         <a href="/staff/dashboard" class="navbar-brand">
@@ -390,6 +662,7 @@
     </nav>
 
     <main class="page-container">
+        <!-- Welcome Banner -->
         <section class="hero-outer-frame">
             <div class="hero-inner-frame">
                 <div>
@@ -403,6 +676,11 @@
                     <p class="hero-subtitle">
                         <i data-lucide="map-pin" class="icon-sm" style="color:#00D9FF;"></i>
                         <span>{{ staff_profile.hospital_location if staff_profile else 'Location not specified' }}</span>
+                        {% if staff_profile and staff_profile.hospital_id %}
+                        <span style="padding:2px 10px; border-radius:9999px; background:rgba(0,217,255,0.14); border:1px solid rgba(0,217,255,0.35); color:#38BDF8; font-size:12px; font-weight:700;">
+                            ID: {{ staff_profile.hospital_id }}
+                        </span>
+                        {% endif %}
                     </p>
                 </div>
                 <div class="session-pill">
@@ -412,7 +690,160 @@
             </div>
         </section>
 
-        <!-- Token Management Section (Structured for future queue / token generation / call next patient) -->
+        <!-- 1. Patient OP Appointment Requests -->
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i data-lucide="users" class="icon-md" style="color:#00D9FF;"></i>
+                        <span>OP Appointment Requests</span>
+                    </h2>
+                    <p class="card-subtitle">Patients who requested outpatient appointments at your hospital</p>
+                </div>
+                <button type="button" class="metal-btn" onclick="loadStaffAppointments()">
+                    <i data-lucide="refresh-cw" class="icon-sm"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+
+            <div class="filter-row">
+                <div>
+                    <label for="apptDeptFilter">Department</label>
+                    <select id="apptDeptFilter" onchange="loadStaffAppointments()">
+                        <option value="all">All Departments</option>
+                        {% for dept in all_departments %}
+                        <option value="{{ dept }}">{{ dept }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="apptStatusFilter">Status</label>
+                    <select id="apptStatusFilter" onchange="loadStaffAppointments()">
+                        <option value="all">All Statuses</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="apptDateFilter">Filter by Date</label>
+                    <input type="date" id="apptDateFilter" onchange="loadStaffAppointments()">
+                </div>
+                <div>
+                    <button type="button" class="metal-btn" style="width:100%; height:37px;" onclick="clearApptFilters()">
+                        <i data-lucide="rotate-ccw" class="icon-xs"></i>
+                        <span>Clear Filters</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Patient</th>
+                            <th>Contact</th>
+                            <th>Department</th>
+                            <th>Date &amp; Slot</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="staffAppointmentsBody">
+                        <tr>
+                            <td colspan="6" style="text-align:center; color:#94A3B8; padding:26px;">Loading appointments...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 2. Manage Available Booking Time Slots -->
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i data-lucide="sliders-horizontal" class="icon-md" style="color:#00D9FF;"></i>
+                        <span>Manage Available Booking Slots</span>
+                    </h2>
+                    <p class="card-subtitle">Click any time slot to toggle whether patients can book it on that date</p>
+                </div>
+            </div>
+
+            <div class="filter-row">
+                <div>
+                    <label for="slotDeptSelect">Department</label>
+                    <select id="slotDeptSelect" onchange="onSlotFilterChange()">
+                        {% for dept in all_departments %}
+                        <option value="{{ dept }}">{{ dept }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="slotDateInput">Date</label>
+                    <input type="date" id="slotDateInput" onchange="loadStaffSlots()">
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="metal-btn metal-btn-success" style="flex:1; height:37px;" onclick="setAllSlots(true)">
+                        <i data-lucide="check-circle" class="icon-xs"></i>
+                        <span>Open All</span>
+                    </button>
+                    <button type="button" class="metal-btn metal-btn-danger" style="flex:1; height:37px;" onclick="setAllSlots(false)">
+                        <i data-lucide="ban" class="icon-xs"></i>
+                        <span>Block All</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="slot-toolbar">
+                <span id="slotStatusNote" style="font-size:12px; color:#94A3B8;">
+                    Green chips are open for patient booking; red dashed chips are blocked; elapsed slots are automatically locked.
+                </span>
+                <span id="staffLiveClock" class="session-pill" style="padding:4px 12px; font-size:11px;"></span>
+            </div>
+
+            <div id="staffSlotsContainer" class="slots-container">
+                <span style="color:#94A3B8; font-size:13px;">Loading slots...</span>
+            </div>
+
+            <!-- Department OPD Schedule Configuration -->
+            <div class="schedule-box">
+                <div class="schedule-box-title">
+                    <i data-lucide="calendar-clock" class="icon-sm" style="color:#00D9FF;"></i>
+                    <span>OPD Schedule &amp; Capacity Settings (<span id="schedDeptLabel">General Medicine</span>)</span>
+                </div>
+                <div class="filter-row" style="margin-bottom:0;">
+                    <div>
+                        <label for="schedDays">OPD Days</label>
+                        <input type="text" id="schedDays" value="Mon,Tue,Wed,Thu,Fri,Sat" placeholder="Mon,Tue,Wed,Thu,Fri">
+                    </div>
+                    <div>
+                        <label for="schedStart">OPD Start Time</label>
+                        <input type="time" id="schedStart" value="09:00">
+                    </div>
+                    <div>
+                        <label for="schedEnd">OPD End Time</label>
+                        <input type="time" id="schedEnd" value="17:00">
+                    </div>
+                    <div>
+                        <label for="schedDuration">Slot Minutes</label>
+                        <input type="number" id="schedDuration" min="10" max="120" value="30">
+                    </div>
+                    <div>
+                        <label for="schedMaxPerSlot">Max / Slot</label>
+                        <input type="number" id="schedMaxPerSlot" min="1" max="50" value="3">
+                    </div>
+                    <div>
+                        <button type="button" class="liquid-btn" style="width:100%; height:38px;" onclick="saveDepartmentSchedule()">
+                            <span>Save OPD Schedule</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. Token Management Placeholder (Structured for future queue / token generation / call next patient) -->
         <section id="tokenQueueCard" class="card">
             <div class="card-header">
                 <div>
@@ -440,9 +871,6 @@
             </div>
 
             <div class="empty-state">
-                <div class="empty-state-icon">
-                    <i data-lucide="hourglass" class="icon-xl"></i>
-                </div>
                 <div class="empty-state-title">Token generation coming next</div>
                 <div class="empty-state-text">
                     This workspace is ready for live outpatient token numbering, department queue tracking, and one-click next-patient announcements.
@@ -502,7 +930,324 @@
             })();
         })();
 
-        if (window.lucide) lucide.createIcons();
+        function escapeHtml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        function getLocalTodayIso() {
+            const now = new Date();
+            const offsetMs = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - offsetMs).toISOString().split('T')[0];
+        }
+
+        let currentSlotsCache = [];
+        let configuredDeptsMap = {};
+
+        async function loadStaffDepartments() {
+            try {
+                const resp = await fetch('/api/staff/departments', { credentials: 'include' });
+                const data = await resp.json();
+                if (!data.success) return;
+
+                configuredDeptsMap = {};
+                (data.departments || []).forEach(d => {
+                    configuredDeptsMap[d.department] = d;
+                });
+
+                const select = document.getElementById('slotDeptSelect');
+                const allDepts = data.all_departments || [];
+                const prev = select.value;
+                select.innerHTML = allDepts.map(dept => {
+                    const activeTag = configuredDeptsMap[dept] ? ' (Active OPD)' : ' (Not configured)';
+                    return `<option value="${escapeHtml(dept)}">${escapeHtml(dept)}${activeTag}</option>`;
+                }).join('');
+
+                if (prev && allDepts.includes(prev)) {
+                    select.value = prev;
+                } else if (data.departments && data.departments.length > 0) {
+                    select.value = data.departments[0].department;
+                }
+            } catch (err) {
+                console.error('Failed to load departments:', err);
+            }
+        }
+
+        function syncScheduleInputs(dept) {
+            document.getElementById('schedDeptLabel').textContent = dept;
+            const cfg = configuredDeptsMap[dept];
+            if (cfg) {
+                document.getElementById('schedDays').value = cfg.opd_days || 'Mon,Tue,Wed,Thu,Fri,Sat';
+                document.getElementById('schedStart').value = cfg.opd_start_time || '09:00';
+                document.getElementById('schedEnd').value = cfg.opd_end_time || '17:00';
+                document.getElementById('schedDuration').value = cfg.slot_duration_minutes || 30;
+                document.getElementById('schedMaxPerSlot').value = cfg.max_per_slot || 3;
+            }
+        }
+
+        function onSlotFilterChange() {
+            const dept = document.getElementById('slotDeptSelect').value;
+            syncScheduleInputs(dept);
+            loadStaffSlots();
+        }
+
+        async function loadStaffSlots() {
+            const dept = document.getElementById('slotDeptSelect').value;
+            const dateVal = document.getElementById('slotDateInput').value;
+            const container = document.getElementById('staffSlotsContainer');
+            const noteEl = document.getElementById('slotStatusNote');
+
+            syncScheduleInputs(dept);
+
+            if (!dept || !dateVal) return;
+
+            container.innerHTML = '<span style="color:#94A3B8; font-size:13px;">Loading slots...</span>';
+
+            try {
+                const url = `/api/staff/slots?department=${encodeURIComponent(dept)}&date=${encodeURIComponent(dateVal)}`;
+                const resp = await fetch(url, { credentials: 'include' });
+                const data = await resp.json();
+
+                if (!data.success) {
+                    container.innerHTML = `<span style="color:#F87171; font-size:13px;">${escapeHtml(data.message || 'Failed to load slots.')}</span>`;
+                    return;
+                }
+
+                if (!data.configured) {
+                    currentSlotsCache = [];
+                    noteEl.textContent = data.message;
+                    container.innerHTML = `<span style="color:#FBBF24; font-size:13px;">${escapeHtml(data.message)}</span>`;
+                    return;
+                }
+
+                currentSlotsCache = data.slots || [];
+                const todayIso = getLocalTodayIso();
+                const nowObj = new Date();
+                const nowHHMM = `${String(nowObj.getHours()).padStart(2, '0')}:${String(nowObj.getMinutes()).padStart(2, '0')}`;
+                const isPastDate = dateVal < todayIso;
+                const isToday = dateVal === todayIso;
+
+                noteEl.textContent = data.opd_open
+                    ? 'Click any upcoming slot chip to toggle it Open (green) or Blocked (red). Elapsed slots are automatically blocked.'
+                    : `Note: ${dept} OPD is closed on this weekday per schedule (${data.department_config.opd_days}). Update OPD Days below if needed.`;
+
+                if (currentSlotsCache.length === 0) {
+                    container.innerHTML = '<span style="color:#94A3B8; font-size:13px;">No slots generated for current OPD time range.</span>';
+                    return;
+                }
+
+                container.innerHTML = currentSlotsCache.map(slot => {
+                    const isPast = Boolean(slot.past) || isPastDate || (isToday && slot.time <= nowHHMM);
+                    slot.past = isPast;
+                    if (isPast) {
+                        return `
+                            <button type="button" class="staff-slot-chip past" disabled title="Time slot has already passed">
+                                <i data-lucide="clock" class="icon-xs"></i>
+                                <span>${escapeHtml(slot.label)}</span>
+                                <span class="slot-count-badge">Passed • ${slot.booked_count}/${slot.max_per_slot}</span>
+                            </button>
+                        `;
+                    }
+                    const cls = slot.is_available ? 'open' : 'closed';
+                    const icon = slot.is_available ? 'check-circle' : 'ban';
+                    const stateLabel = slot.is_available ? 'Open' : 'Blocked';
+                    return `
+                        <button type="button" class="staff-slot-chip ${cls}" onclick="toggleSingleSlot('${escapeHtml(slot.time)}', ${!slot.is_available})">
+                            <i data-lucide="${icon}" class="icon-xs"></i>
+                            <span>${escapeHtml(slot.label)}</span>
+                            <span class="slot-count-badge">${stateLabel} • ${slot.booked_count}/${slot.max_per_slot}</span>
+                        </button>
+                    `;
+                }).join('');
+                if (window.lucide) lucide.createIcons();
+            } catch (err) {
+                container.innerHTML = '<span style="color:#F87171; font-size:13px;">Error loading slots.</span>';
+            }
+        }
+
+        async function toggleSingleSlot(slotTime, nextAvailable) {
+            const dept = document.getElementById('slotDeptSelect').value;
+            const dateVal = document.getElementById('slotDateInput').value;
+            try {
+                const resp = await fetch('/api/staff/slots/availability', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        department: dept,
+                        date: dateVal,
+                        time_slot: slotTime,
+                        is_available: nextAvailable,
+                    }),
+                });
+                const data = await resp.json();
+                if (resp.ok && data.success) {
+                    showToast(`Slot ${slotTime} marked ${nextAvailable ? 'Open' : 'Blocked'} for booking.`, 'success');
+                    await loadStaffSlots();
+                } else {
+                    showToast(data.message || 'Could not update slot.', 'error');
+                }
+            } catch (err) {
+                showToast('Network error updating slot.', 'error');
+            }
+        }
+
+        async function setAllSlots(isAvailable) {
+            const upcomingSlots = currentSlotsCache.filter(s => !s.past);
+            if (!upcomingSlots.length) {
+                showToast('No upcoming slots remain on this date to update.', 'error');
+                return;
+            }
+            const dept = document.getElementById('slotDeptSelect').value;
+            const dateVal = document.getElementById('slotDateInput').value;
+            try {
+                const resp = await fetch('/api/staff/slots/availability', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        department: dept,
+                        date: dateVal,
+                        slots: upcomingSlots.map(s => ({ time_slot: s.time, is_available: isAvailable })),
+                    }),
+                });
+                const data = await resp.json();
+                if (resp.ok && data.success) {
+                    showToast(`All ${dept} slots on ${dateVal} marked ${isAvailable ? 'Open' : 'Blocked'}.`, 'success');
+                    await loadStaffSlots();
+                } else {
+                    showToast(data.message || 'Failed to update slots.', 'error');
+                }
+            } catch (err) {
+                showToast('Network error updating slots.', 'error');
+            }
+        }
+
+        async function saveDepartmentSchedule() {
+            const dept = document.getElementById('slotDeptSelect').value;
+            const payload = {
+                department: dept,
+                opd_days: document.getElementById('schedDays').value.trim(),
+                opd_start_time: document.getElementById('schedStart').value,
+                opd_end_time: document.getElementById('schedEnd').value,
+                slot_duration_minutes: Number(document.getElementById('schedDuration').value),
+                max_per_slot: Number(document.getElementById('schedMaxPerSlot').value),
+            };
+            try {
+                const resp = await fetch('/api/staff/departments', {
+                    method: 'PUT',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await resp.json();
+                if (resp.ok && data.success) {
+                    showToast(data.message || 'Schedule saved.', 'success');
+                    await loadStaffDepartments();
+                    document.getElementById('slotDeptSelect').value = dept;
+                    await loadStaffSlots();
+                } else {
+                    showToast(data.message || 'Failed to save schedule.', 'error');
+                }
+            } catch (err) {
+                showToast('Network error saving schedule.', 'error');
+            }
+        }
+
+        function clearApptFilters() {
+            document.getElementById('apptDeptFilter').value = 'all';
+            document.getElementById('apptStatusFilter').value = 'all';
+            document.getElementById('apptDateFilter').value = '';
+            loadStaffAppointments();
+        }
+
+        async function loadStaffAppointments() {
+            const tbody = document.getElementById('staffAppointmentsBody');
+            const dept = document.getElementById('apptDeptFilter').value;
+            const status = document.getElementById('apptStatusFilter').value;
+            const dateVal = document.getElementById('apptDateFilter').value;
+
+            const params = new URLSearchParams();
+            if (dept && dept !== 'all') params.set('department', dept);
+            if (status && status !== 'all') params.set('status', status);
+            if (dateVal) params.set('date', dateVal);
+
+            try {
+                const resp = await fetch(`/api/staff/appointments?${params.toString()}`, { credentials: 'include' });
+                const data = await resp.json();
+                const items = data.appointments || [];
+
+                if (!data.success || items.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94A3B8; padding:26px;">No patient appointment requests match the selected filters.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = items.map(appt => {
+                    const contactParts = [];
+                    if (appt.patient_phone) contactParts.push(`<div>${escapeHtml(appt.patient_phone)}</div>`);
+                    if (appt.patient_email) contactParts.push(`<div style="color:#94A3B8; font-size:11px;">${escapeHtml(appt.patient_email)}</div>`);
+                    const contactHtml = contactParts.join('') || '<span style="color:#94A3B8;">-</span>';
+
+                    let actions = '';
+                    if (appt.status === 'Pending') {
+                        actions += `<button type="button" class="metal-btn metal-btn-success" onclick="updateApptStatus(${appt.id}, 'Confirmed')">Confirm</button>`;
+                        actions += `<button type="button" class="metal-btn metal-btn-danger" onclick="updateApptStatus(${appt.id}, 'Cancelled')">Cancel</button>`;
+                    } else if (appt.status === 'Confirmed') {
+                        actions += `<button type="button" class="metal-btn metal-btn-success" onclick="updateApptStatus(${appt.id}, 'Completed')">Complete</button>`;
+                        actions += `<button type="button" class="metal-btn metal-btn-danger" onclick="updateApptStatus(${appt.id}, 'Cancelled')">Cancel</button>`;
+                    } else {
+                        actions = '<span style="color:#64748B; font-size:12px;">Closed</span>';
+                    }
+
+                    return `
+                        <tr>
+                            <td><strong>${escapeHtml(appt.patient_name)}</strong></td>
+                            <td>${contactHtml}</td>
+                            <td><span class="dept-pill">${escapeHtml(appt.department)}</span></td>
+                            <td>
+                                <div><strong>${escapeHtml(appt.date)}</strong></div>
+                                <div style="color:#94A3B8; font-size:12px;">${escapeHtml(appt.time_label || appt.time_slot)}</div>
+                            </td>
+                            <td><span class="status-pill ${escapeHtml(appt.status)}">${escapeHtml(appt.status)}</span></td>
+                            <td><div class="actions-cell">${actions}</div></td>
+                        </tr>
+                    `;
+                }).join('');
+                if (window.lucide) lucide.createIcons();
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#F87171; padding:26px;">Failed to load appointments.</td></tr>';
+            }
+        }
+
+        async function updateApptStatus(apptId, newStatus) {
+            try {
+                const resp = await fetch(`/api/staff/appointments/${apptId}/status`, {
+                    method: 'PATCH',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: newStatus }),
+                });
+                const data = await resp.json();
+                if (resp.ok && data.success) {
+                    showToast(data.message || `Status updated to ${newStatus}.`, 'success');
+                    await Promise.all([loadStaffAppointments(), loadStaffSlots()]);
+                } else {
+                    showToast(data.message || 'Could not update status.', 'error');
+                }
+            } catch (err) {
+                showToast('Network error updating appointment.', 'error');
+            }
+        }
 
         async function logout() {
             try {
@@ -512,6 +1257,32 @@
                 console.error('Logout error:', err);
             }
         }
+
+        function updateStaffLiveClock() {
+            const el = document.getElementById('staffLiveClock');
+            if (!el) return;
+            const now = new Date();
+            el.textContent = `Current Time: ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        }
+
+        window.addEventListener('load', async () => {
+            const todayIso = getLocalTodayIso();
+            const slotDateEl = document.getElementById('slotDateInput');
+            slotDateEl.min = todayIso;
+            slotDateEl.value = todayIso;
+            updateStaffLiveClock();
+            if (window.lucide) lucide.createIcons();
+            await loadStaffDepartments();
+            await Promise.all([loadStaffAppointments(), loadStaffSlots()]);
+
+            // Re-evaluate elapsed slots in real time every 30 seconds
+            setInterval(() => {
+                updateStaffLiveClock();
+                if (document.getElementById('slotDateInput').value === getLocalTodayIso()) {
+                    loadStaffSlots();
+                }
+            }, 30000);
+        });
     </script>
 </body>
 </html>

@@ -79,6 +79,7 @@ class StaffProfile(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, unique=True)
+    hospital_id = db.Column(db.String(32), nullable=False, unique=True, index=True)
     hospital_name = db.Column(db.String(200), nullable=False)
     hospital_location = db.Column(db.String(200), nullable=False)
     hospital_name_normalized = db.Column(db.String(200), nullable=False, index=True)
@@ -102,6 +103,7 @@ class StaffProfile(db.Model):
         return {
             'id': self.id,
             'user_id': self.user_id,
+            'hospital_id': self.hospital_id,
             'hospital_name': self.hospital_name,
             'hospital_location': self.hospital_location,
             'status': self.status,
@@ -190,6 +192,20 @@ def enforce_role_boundaries_and_staff_ttl():
 def normalize_text(value):
     """Trim, lowercase, and collapse repeated whitespace."""
     return re.sub(r'\s+', ' ', (value or '').strip()).lower()
+
+
+def normalize_hospital_id(value):
+    """Trim and uppercase Hospital ID."""
+    return re.sub(r'\s+', '', (value or '').strip()).upper()
+
+
+def generate_hospital_id():
+    """Generate a unique human-readable Hospital ID such as HOSP-7F3A9C."""
+    for _ in range(20):
+        candidate = f"HOSP-{secrets.token_hex(3).upper()}"
+        if not StaffProfile.query.filter_by(hospital_id=candidate).first():
+            return candidate
+    return f"HOSP-{uuid.uuid4().hex[:8].upper()}"
 
 
 def get_client_ip():
@@ -334,6 +350,7 @@ def session_role():
 
 @staff_bp.route('/api/staff/register', methods=['POST'])
 def staff_register():
+    """Register a new hospital staff account with certificate upload and auto-generated Hospital ID."""
     try:
         hospital_name = (request.form.get('hospital_name') or '').strip()
         hospital_location = (request.form.get('hospital_location') or '').strip()
@@ -370,6 +387,8 @@ def staff_register():
         with open(stored_path, 'wb') as out_file:
             out_file.write(file_bytes)
 
+        hospital_id = generate_hospital_id()
+
         # Create minimal internal linked user record (staff never sees/uses these)
         internal_id = uuid.uuid4().hex[:12]
         internal_user = User(
@@ -384,6 +403,7 @@ def staff_register():
 
         profile = StaffProfile(
             user_id=internal_user.id,
+            hospital_id=hospital_id,
             hospital_name=hospital_name,
             hospital_location=hospital_location,
             hospital_name_normalized=norm_name,
@@ -397,7 +417,8 @@ def staff_register():
 
         return jsonify({
             'success': True,
-            'message': 'Staff registration submitted! Your account is awaiting verification by the hospital admin.',
+            'hospital_id': hospital_id,
+            'message': f'Hospital registered! Your Hospital ID is {hospital_id}. Save it for Sign In once approved by the admin.',
         }), 201
 
     except Exception as e:
@@ -408,6 +429,7 @@ def staff_register():
 
 @staff_bp.route('/api/staff/login', methods=['POST'])
 def staff_login():
+    """Sign in hospital staff using Hospital ID, Hospital Name, and Hospital Location (no certificate upload)."""
     ip_addr = get_client_ip()
     if is_rate_limited(ip_addr):
         return jsonify({
@@ -416,32 +438,31 @@ def staff_login():
         }), 429
 
     try:
-        hospital_name = (request.form.get('hospital_name') or '').strip()
-        hospital_location = (request.form.get('hospital_location') or '').strip()
-        cert_file = request.files.get('certificate')
+        if request.is_json:
+            data = request.get_json(silent=True) or {}
+            hospital_id_raw = data.get('hospital_id') or ''
+            hospital_name = (data.get('hospital_name') or '').strip()
+            hospital_location = (data.get('hospital_location') or '').strip()
+        else:
+            hospital_id_raw = request.form.get('hospital_id') or ''
+            hospital_name = (request.form.get('hospital_name') or '').strip()
+            hospital_location = (request.form.get('hospital_location') or '').strip()
 
-        if not hospital_name or not hospital_location or not cert_file or not cert_file.filename:
-            record_failed_attempt(ip_addr)
-            return jsonify({
-                'success': False,
-                'message': 'Details do not match any approved staff account.',
-            }), 401
-
-        _, _, cert_hash, err = validate_and_read_certificate(cert_file)
-        if err:
-            record_failed_attempt(ip_addr)
-            return jsonify({
-                'success': False,
-                'message': 'Details do not match any approved staff account.',
-            }), 401
-
+        hospital_id = normalize_hospital_id(hospital_id_raw)
         norm_name = normalize_text(hospital_name)
         norm_location = normalize_text(hospital_location)
 
+        if not hospital_id or not norm_name or not norm_location:
+            record_failed_attempt(ip_addr)
+            return jsonify({
+                'success': False,
+                'message': 'Details do not match any approved staff account.',
+            }), 401
+
         profile = StaffProfile.query.filter_by(
+            hospital_id=hospital_id,
             hospital_name_normalized=norm_name,
             hospital_location_normalized=norm_location,
-            certificate_hash=cert_hash,
         ).first()
 
         if not profile:
@@ -477,11 +498,13 @@ def staff_login():
         session['user_id'] = profile.user.id
         session['username'] = profile.user.username
         session['role'] = 'staff'
+        session['hospital_id'] = profile.hospital_id
         session['staff_expires_at'] = int(time.time()) + STAFF_SESSION_DURATION_SECONDS
         session.permanent = False
 
         return jsonify({
             'success': True,
+            'hospital_id': profile.hospital_id,
             'message': 'Staff portal authentication verified.',
             'redirect': '/staff/dashboard',
         })
@@ -493,14 +516,455 @@ def staff_login():
         }), 500
 
 
-# ============ STAFF PORTAL PAGES ============
+# ============ STAFF PORTAL PAGES & MANAGEMENT APIs ============
+
+def get_or_link_staff_hospital(staff_profile):
+    """Resolve the Hospital record belonging to the logged-in staff profile."""
+    from sqlalchemy import func
+    from appointments import Hospital, HospitalDepartment
+
+    hospital = Hospital.query.filter(
+        func.lower(Hospital.name) == staff_profile.hospital_name_normalized
+    ).first()
+
+    if not hospital:
+        hospital = Hospital(
+            name=staff_profile.hospital_name,
+            address=staff_profile.hospital_location,
+            city=staff_profile.hospital_location,
+            latitude=17.4126,
+            longitude=78.4398,
+            phone='',
+            is_active=True,
+        )
+        db.session.add(hospital)
+        db.session.flush()
+        db.session.add(HospitalDepartment(
+            hospital_id=hospital.id,
+            department='General Medicine',
+            opd_days='Mon,Tue,Wed,Thu,Fri,Sat',
+            opd_start_time='09:00',
+            opd_end_time='17:00',
+            slot_duration_minutes=30,
+            max_per_slot=3,
+        ))
+        db.session.commit()
+
+    return hospital
+
 
 @staff_bp.route('/staff/dashboard')
 @role_required('staff')
 def staff_dashboard():
+    from appointments import DEPARTMENTS
     user = User.query.get(session['user_id'])
     profile = StaffProfile.query.filter_by(user_id=user.id).first()
-    return render_template('staff_dashboard.html', staff_profile=profile)
+    hospital = get_or_link_staff_hospital(profile) if profile else None
+    return render_template(
+        'staff_dashboard.html',
+        staff_profile=profile,
+        hospital=hospital,
+        all_departments=DEPARTMENTS,
+    )
+
+
+@staff_bp.route('/api/staff/appointments', methods=['GET'])
+@role_required('staff')
+def staff_list_appointments():
+    """Return patient OP appointment requests/bookings for this hospital."""
+    from datetime import date as date_cls
+    from sqlalchemy import func
+    from appointments import Appointment, format_time_label
+
+    try:
+        profile = StaffProfile.query.filter_by(user_id=session['user_id']).first()
+        if not profile:
+            return jsonify({'success': False, 'message': 'Staff profile not found'}), 404
+
+        hospital = get_or_link_staff_hospital(profile)
+        dept_filter = (request.args.get('department') or '').strip()
+        date_filter = (request.args.get('date') or '').strip()
+        status_filter = (request.args.get('status') or '').strip()
+
+        query = Appointment.query.filter(Appointment.hospital_id == hospital.id)
+        if dept_filter and dept_filter.lower() != 'all':
+            query = query.filter(func.lower(Appointment.department) == dept_filter.lower())
+        if date_filter:
+            try:
+                parsed_date = datetime.strptime(date_filter, '%Y-%m-%d').date()
+                query = query.filter(Appointment.date == parsed_date)
+            except ValueError:
+                return jsonify({'success': False, 'message': 'Invalid date filter'}), 400
+        if status_filter and status_filter.lower() != 'all':
+            query = query.filter(func.lower(Appointment.status) == status_filter.lower())
+
+        appts = query.order_by(Appointment.date.asc(), Appointment.time_slot.asc()).all()
+        today = date_cls.today()
+        now_hhmm = datetime.now().strftime('%H:%M')
+
+        results = []
+        for appt in appts:
+            patient = appt.user
+            is_upcoming = (
+                appt.status in ('Pending', 'Confirmed')
+                and (appt.date > today or (appt.date == today and appt.time_slot >= now_hhmm))
+            )
+            results.append({
+                'id': appt.id,
+                'patient_name': (patient.full_name or patient.username) if patient else 'Unknown Patient',
+                'patient_email': patient.email if patient else '',
+                'patient_phone': (patient.phone or '') if patient else '',
+                'department': appt.department or '',
+                'date': appt.date.isoformat(),
+                'time_slot': appt.time_slot,
+                'time_label': format_time_label(appt.time_slot),
+                'status': appt.status,
+                'is_upcoming': is_upcoming,
+                'created_at': appt.created_at.isoformat() if appt.created_at else None,
+            })
+
+        return jsonify({
+            'success': True,
+            'hospital_name': hospital.name,
+            'appointments': results,
+        })
+    except Exception as e:
+        print(f'[ERROR] staff_list_appointments failed: {e}')
+        return jsonify({'success': False, 'message': 'Failed to load hospital appointments'}), 500
+
+
+@staff_bp.route('/api/staff/appointments/<int:appointment_id>/status', methods=['PATCH'])
+@role_required('staff')
+def staff_update_appointment_status(appointment_id):
+    """Allow hospital staff to Confirm, Complete, or Cancel an appointment for their hospital."""
+    from appointments import Appointment
+
+    try:
+        profile = StaffProfile.query.filter_by(user_id=session['user_id']).first()
+        if not profile:
+            return jsonify({'success': False, 'message': 'Staff profile not found'}), 404
+
+        hospital = get_or_link_staff_hospital(profile)
+        appt = Appointment.query.filter_by(id=appointment_id, hospital_id=hospital.id).first()
+        if not appt:
+            return jsonify({'success': False, 'message': 'Appointment not found for this hospital'}), 404
+
+        data = request.get_json(silent=True) or {}
+        new_status = (data.get('status') or '').strip().capitalize()
+        if new_status not in ('Pending', 'Confirmed', 'Completed', 'Cancelled'):
+            return jsonify({'success': False, 'message': 'Invalid status value'}), 400
+
+        appt.status = new_status
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'message': f'Appointment #{appt.id} updated to {new_status}.',
+            'status': new_status,
+        })
+    except Exception as e:
+        db.session.rollback()
+        print(f'[ERROR] staff_update_appointment_status failed: {e}')
+        return jsonify({'success': False, 'message': 'Failed to update appointment status'}), 500
+
+
+@staff_bp.route('/api/staff/departments', methods=['GET', 'PUT'])
+@role_required('staff')
+def staff_departments():
+    """List or configure OPD departments & timings for this hospital."""
+    from sqlalchemy import func
+    from appointments import DEPARTMENTS, HospitalDepartment
+
+    profile = StaffProfile.query.filter_by(user_id=session['user_id']).first()
+    if not profile:
+        return jsonify({'success': False, 'message': 'Staff profile not found'}), 404
+
+    hospital = get_or_link_staff_hospital(profile)
+
+    if request.method == 'GET':
+        rows = (
+            HospitalDepartment.query
+            .filter_by(hospital_id=hospital.id)
+            .order_by(HospitalDepartment.department.asc())
+            .all()
+        )
+        return jsonify({
+            'success': True,
+            'departments': [r.to_dict() for r in rows],
+            'all_departments': DEPARTMENTS,
+        })
+
+    try:
+        data = request.get_json(silent=True) or {}
+        department = (data.get('department') or '').strip()
+        if department not in DEPARTMENTS:
+            return jsonify({'success': False, 'message': 'Invalid department selection'}), 400
+
+        opd_days = (data.get('opd_days') or 'Mon,Tue,Wed,Thu,Fri,Sat').strip()
+        opd_start_time = (data.get('opd_start_time') or '09:00').strip()
+        opd_end_time = (data.get('opd_end_time') or '17:00').strip()
+        slot_duration = int(data.get('slot_duration_minutes') or 30)
+        max_per_slot = int(data.get('max_per_slot') or 3)
+
+        # Validate HH:MM times
+        start_dt = datetime.strptime(opd_start_time, '%H:%M')
+        end_dt = datetime.strptime(opd_end_time, '%H:%M')
+        if end_dt <= start_dt:
+            return jsonify({'success': False, 'message': 'OPD end time must be after start time'}), 400
+        if slot_duration < 10 or slot_duration > 120:
+            return jsonify({'success': False, 'message': 'Slot duration must be between 10 and 120 minutes'}), 400
+        if max_per_slot < 1 or max_per_slot > 50:
+            return jsonify({'success': False, 'message': 'Max bookings per slot must be between 1 and 50'}), 400
+
+        dept_cfg = HospitalDepartment.query.filter(
+            HospitalDepartment.hospital_id == hospital.id,
+            func.lower(HospitalDepartment.department) == department.lower(),
+        ).first()
+
+        if dept_cfg:
+            dept_cfg.opd_days = opd_days
+            dept_cfg.opd_start_time = opd_start_time
+            dept_cfg.opd_end_time = opd_end_time
+            dept_cfg.slot_duration_minutes = slot_duration
+            dept_cfg.max_per_slot = max_per_slot
+        else:
+            dept_cfg = HospitalDepartment(
+                hospital_id=hospital.id,
+                department=department,
+                opd_days=opd_days,
+                opd_start_time=opd_start_time,
+                opd_end_time=opd_end_time,
+                slot_duration_minutes=slot_duration,
+                max_per_slot=max_per_slot,
+            )
+            db.session.add(dept_cfg)
+
+        db.session.commit()
+        return jsonify({
+            'success': True,
+            'message': f'Saved OPD schedule for {department}.',
+            'department': dept_cfg.to_dict(),
+        })
+    except ValueError:
+        return jsonify({'success': False, 'message': 'Invalid time or numeric format'}), 400
+    except Exception as e:
+        db.session.rollback()
+        print(f'[ERROR] staff_departments PUT failed: {e}')
+        return jsonify({'success': False, 'message': 'Failed to save department schedule'}), 500
+
+
+@staff_bp.route('/api/staff/slots', methods=['GET'])
+@role_required('staff')
+def staff_get_slots():
+    """Return all OPD slots for a department and date so staff can enable/disable booking slots."""
+    from datetime import date as date_cls
+    from sqlalchemy import func
+    from appointments import (
+        Appointment,
+        HospitalDepartment,
+        HospitalSlotAvailability,
+        format_time_label,
+        generate_slots_from_window,
+        is_day_allowed,
+    )
+
+    try:
+        profile = StaffProfile.query.filter_by(user_id=session['user_id']).first()
+        if not profile:
+            return jsonify({'success': False, 'message': 'Staff profile not found'}), 404
+
+        hospital = get_or_link_staff_hospital(profile)
+        department = (request.args.get('department') or '').strip()
+        date_str = (request.args.get('date') or '').strip()
+
+        if not department or not date_str:
+            return jsonify({'success': False, 'message': 'department and date are required'}), 400
+
+        try:
+            target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+        except ValueError:
+            return jsonify({'success': False, 'message': 'Invalid date format (expected YYYY-MM-DD)'}), 400
+
+        dept_cfg = HospitalDepartment.query.filter(
+            HospitalDepartment.hospital_id == hospital.id,
+            func.lower(HospitalDepartment.department) == department.lower(),
+        ).first()
+        if not dept_cfg:
+            return jsonify({
+                'success': True,
+                'configured': False,
+                'message': f'{department} is not yet configured for {hospital.name}. Save an OPD schedule below to enable slots.',
+                'slots': [],
+            })
+
+        opd_open = is_day_allowed(dept_cfg.opd_days, target_date)
+        all_slots = generate_slots_from_window(
+            dept_cfg.opd_start_time,
+            dept_cfg.opd_end_time,
+            dept_cfg.slot_duration_minutes,
+        )
+
+        counts_rows = (
+            db.session.query(Appointment.time_slot, func.count(Appointment.id))
+            .filter(
+                Appointment.hospital_id == hospital.id,
+                func.lower(Appointment.department) == dept_cfg.department.lower(),
+                Appointment.date == target_date,
+                Appointment.status != 'Cancelled',
+            )
+            .group_by(Appointment.time_slot)
+            .all()
+        )
+        booked_counts = {slot: cnt for slot, cnt in counts_rows}
+
+        override_rows = HospitalSlotAvailability.query.filter(
+            HospitalSlotAvailability.hospital_id == hospital.id,
+            func.lower(HospitalSlotAvailability.department) == dept_cfg.department.lower(),
+            HospitalSlotAvailability.date == target_date,
+        ).all()
+        overrides = {row.time_slot: row.is_available for row in override_rows}
+
+        today = date_cls.today()
+        now_hhmm = datetime.now().strftime('%H:%M')
+        is_past_date = target_date < today
+
+        slot_items = []
+        for slot in all_slots:
+            is_past = is_past_date or (target_date == today and slot <= now_hhmm)
+            is_avail = False if is_past else overrides.get(slot, True)
+            slot_items.append({
+                'time': slot,
+                'label': format_time_label(slot),
+                'is_available': is_avail,
+                'booked_count': booked_counts.get(slot, 0),
+                'max_per_slot': dept_cfg.max_per_slot,
+                'past': is_past,
+            })
+
+        return jsonify({
+            'success': True,
+            'configured': True,
+            'opd_open': opd_open,
+            'department_config': dept_cfg.to_dict(),
+            'date': date_str,
+            'slots': slot_items,
+        })
+    except Exception as e:
+        print(f'[ERROR] staff_get_slots failed: {e}')
+        return jsonify({'success': False, 'message': 'Failed to load staff time slots'}), 500
+
+
+@staff_bp.route('/api/staff/slots/availability', methods=['POST'])
+@role_required('staff')
+def staff_set_slot_availability():
+    """Allow hospital staff to enable or disable specific booking slots for a department and date."""
+    from sqlalchemy import func
+    from appointments import (
+        HospitalDepartment,
+        HospitalSlotAvailability,
+        generate_slots_from_window,
+    )
+
+    try:
+        profile = StaffProfile.query.filter_by(user_id=session['user_id']).first()
+        if not profile:
+            return jsonify({'success': False, 'message': 'Staff profile not found'}), 404
+
+        hospital = get_or_link_staff_hospital(profile)
+        data = request.get_json(silent=True) or {}
+        department = (data.get('department') or '').strip()
+        date_str = (data.get('date') or '').strip()
+
+        if not department or not date_str:
+            return jsonify({'success': False, 'message': 'department and date are required'}), 400
+
+        try:
+            target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+        except ValueError:
+            return jsonify({'success': False, 'message': 'Invalid date format (expected YYYY-MM-DD)'}), 400
+
+        from datetime import date as date_cls
+        today = date_cls.today()
+        now_hhmm = datetime.now().strftime('%H:%M')
+        if target_date < today:
+            return jsonify({'success': False, 'message': 'Cannot modify slots for past dates'}), 400
+
+        dept_cfg = HospitalDepartment.query.filter(
+            HospitalDepartment.hospital_id == hospital.id,
+            func.lower(HospitalDepartment.department) == department.lower(),
+        ).first()
+        if not dept_cfg:
+            return jsonify({'success': False, 'message': 'Department not configured for this hospital'}), 404
+
+        valid_slots = set(generate_slots_from_window(
+            dept_cfg.opd_start_time,
+            dept_cfg.opd_end_time,
+            dept_cfg.slot_duration_minutes,
+        ))
+
+        updates = data.get('slots')
+        is_single_toggle = False
+        if updates is None and data.get('time_slot') is not None:
+            is_single_toggle = True
+            updates = [{
+                'time_slot': data.get('time_slot'),
+                'is_available': bool(data.get('is_available', True)),
+            }]
+
+        if not isinstance(updates, list) or len(updates) == 0:
+            return jsonify({'success': False, 'message': 'No slot updates provided'}), 400
+
+        updated_count = 0
+        for item in updates:
+            slot_time = (item.get('time_slot') or '').strip()
+            if slot_time not in valid_slots:
+                continue
+            is_avail = bool(item.get('is_available', True))
+            if target_date == today and slot_time <= now_hhmm:
+                if is_single_toggle:
+                    return jsonify({
+                        'success': False,
+                        'message': 'Time slots that have already passed are automatically blocked.',
+                    }), 400
+                continue
+
+            existing = HospitalSlotAvailability.query.filter(
+                HospitalSlotAvailability.hospital_id == hospital.id,
+                func.lower(HospitalSlotAvailability.department) == dept_cfg.department.lower(),
+                HospitalSlotAvailability.date == target_date,
+                HospitalSlotAvailability.time_slot == slot_time,
+            ).first()
+
+            if existing:
+                existing.is_available = is_avail
+                existing.updated_by = session['user_id']
+                existing.updated_at = datetime.utcnow()
+            else:
+                db.session.add(HospitalSlotAvailability(
+                    hospital_id=hospital.id,
+                    department=dept_cfg.department,
+                    date=target_date,
+                    time_slot=slot_time,
+                    is_available=is_avail,
+                    updated_by=session['user_id'],
+                ))
+            updated_count += 1
+
+        if updated_count == 0:
+            return jsonify({
+                'success': False,
+                'message': 'No upcoming slots remain on this date to update.',
+            }), 400
+
+        db.session.commit()
+        return jsonify({
+            'success': True,
+            'message': 'Booking slot availability updated.',
+        })
+    except Exception as e:
+        db.session.rollback()
+        print(f'[ERROR] staff_set_slot_availability failed: {e}')
+        return jsonify({'success': False, 'message': 'Failed to update slot availability'}), 500
 
 
 # ============ ADMIN VERIFICATION WORKFLOW ============
@@ -572,9 +1036,12 @@ def approve_staff_registration(profile_id):
         profile.reviewed_at = datetime.utcnow()
         db.session.commit()
 
+        # Ensure a Hospital + default OPD record exists immediately for patients
+        get_or_link_staff_hospital(profile)
+
         return jsonify({
             'success': True,
-            'message': f'Approved staff account for {profile.hospital_name} ({profile.hospital_location}).',
+            'message': f'Approved staff account {profile.hospital_id} for {profile.hospital_name} ({profile.hospital_location}).',
             'registration': profile.to_dict(),
         })
     except Exception as e:
@@ -604,7 +1071,7 @@ def reject_staff_registration(profile_id):
 
         return jsonify({
             'success': True,
-            'message': f'Rejected registration for {profile.hospital_name}.',
+            'message': f'Rejected registration {profile.hospital_id} for {profile.hospital_name}.',
             'registration': profile.to_dict(),
         })
     except Exception as e:

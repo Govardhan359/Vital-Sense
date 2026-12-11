@@ -140,6 +140,28 @@ class HospitalDepartment(db.Model):
         }
 
 
+class HospitalSlotAvailability(db.Model):
+    __tablename__ = 'hospital_slot_availability'
+    __table_args__ = (
+        db.UniqueConstraint(
+            'hospital_id',
+            'department',
+            'date',
+            'time_slot',
+            name='uq_hosp_dept_date_slot_avail',
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    hospital_id = db.Column(db.Integer, db.ForeignKey('hospitals.id'), nullable=False)
+    department = db.Column(db.String(80), nullable=False)
+    date = db.Column(db.Date, nullable=False)
+    time_slot = db.Column(db.String(10), nullable=False)
+    is_available = db.Column(db.Boolean, nullable=False, default=True)
+    updated_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class Appointment(db.Model):
     __tablename__ = 'appointments'
     __table_args__ = (
@@ -650,19 +672,29 @@ def get_slots():
         now_hhmm = datetime.now().strftime('%H:%M')
         is_today = (target_date == today)
 
+        override_rows = HospitalSlotAvailability.query.filter(
+            HospitalSlotAvailability.hospital_id == hospital.id,
+            func.lower(HospitalSlotAvailability.department) == dept_cfg.department.lower(),
+            HospitalSlotAvailability.date == target_date,
+        ).all()
+        staff_overrides = {row.time_slot: row.is_available for row in override_rows}
+
         slot_items = []
         for slot in all_slots:
             count = booked_counts.get(slot, 0)
             is_full = count >= dept_cfg.max_per_slot
             is_past = is_today and slot <= now_hhmm
             already_booked = slot in user_booked_slots
+            staff_open = staff_overrides.get(slot, True)
+            closed_by_staff = not staff_open
             slot_items.append({
                 'time': slot,
                 'label': format_time_label(slot),
-                'available': (not is_full) and (not is_past) and (not already_booked),
+                'available': (not is_full) and (not is_past) and (not already_booked) and staff_open,
                 'full': is_full,
                 'past': is_past,
                 'already_booked': already_booked,
+                'closed_by_staff': closed_by_staff,
                 'booked_count': count,
                 'max_per_slot': dept_cfg.max_per_slot,
             })
@@ -735,6 +767,18 @@ def book_appointment():
             )
             if time_slot not in valid_slots:
                 return jsonify({'success': False, 'message': 'Invalid time slot for this hospital department'}), 400
+
+            slot_override = HospitalSlotAvailability.query.filter(
+                HospitalSlotAvailability.hospital_id == hospital.id,
+                func.lower(HospitalSlotAvailability.department) == dept_cfg.department.lower(),
+                HospitalSlotAvailability.date == appt_date,
+                HospitalSlotAvailability.time_slot == time_slot,
+            ).first()
+            if slot_override and not slot_override.is_available:
+                return jsonify({
+                    'success': False,
+                    'message': 'This time slot has been marked unavailable by hospital staff. Please choose another slot.',
+                }), 409
 
             # Prevent duplicate active booking by the same user for same hospital + department + date + time_slot
             existing_user_booking = Appointment.query.filter(
