@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Staff Verification — Vital Sense Admin</title>
+    <title>Super Admin Portal — Vital Sense</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -40,7 +40,7 @@
         }
 
         .navbar {
-            background: rgba(9, 11, 20, 0.75);
+            background: rgba(9, 11, 20, 0.78);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -73,12 +73,7 @@
             -webkit-text-fill-color: transparent;
         }
 
-        .nav-menu {
-            display: flex;
-            gap: 6px;
-            flex: 1;
-            justify-content: center;
-        }
+        .nav-menu { display: flex; gap: 8px; flex: 1; justify-content: center; }
 
         .nav-item {
             padding: 8px 16px;
@@ -103,7 +98,7 @@
             font-size: 13px;
             padding: 6px 14px 6px 8px;
             background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(129, 140, 248, 0.35);
             border-radius: 9999px;
             display: inline-flex;
             align-items: center;
@@ -113,7 +108,7 @@
         .admin-avatar {
             width: 26px; height: 26px;
             border-radius: 50%;
-            background: linear-gradient(135deg, rgba(129, 140, 248, 0.4), rgba(0, 217, 255, 0.35));
+            background: linear-gradient(135deg, rgba(129, 140, 248, 0.45), rgba(0, 217, 255, 0.35));
             border: 1px solid rgba(0, 217, 255, 0.5);
             display: flex; align-items: center; justify-content: center;
             color: #38BDF8;
@@ -140,7 +135,7 @@
         }
 
         .page-container {
-            max-width: 1260px;
+            max-width: 1280px;
             margin: 30px auto 0;
             padding: 0 20px 60px;
             position: relative;
@@ -154,13 +149,13 @@
             background: rgba(9, 11, 19, 0.55);
             backdrop-filter: blur(24px);
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 35px rgba(0, 217, 255, 0.06);
-            margin-bottom: 24px;
+            margin-bottom: 22px;
         }
 
         .hero-inner-frame {
             border: 1px solid #27272a;
             border-radius: 16px;
-            padding: 26px 28px;
+            padding: 24px 28px;
             background: radial-gradient(circle at 50% 0%, rgba(0, 217, 255, 0.1), transparent 70%);
             display: flex;
             justify-content: space-between;
@@ -183,6 +178,24 @@
         }
 
         .page-subtitle { color: var(--text-muted); font-size: 14px; margin-top: 6px; }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 16px 20px;
+            backdrop-filter: blur(18px);
+        }
+
+        .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); font-weight: 700; }
+        .stat-value { font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 800; margin-top: 6px; }
 
         .card {
             background: var(--card-bg);
@@ -213,11 +226,58 @@
             gap: 8px;
         }
 
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .filter-pills {
+            display: inline-flex;
+            gap: 4px;
+            padding: 4px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 9999px;
+        }
+
+        .filter-pill {
+            padding: 6px 13px;
+            border-radius: 9999px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .filter-pill.active {
+            background: rgba(0, 217, 255, 0.16);
+            color: #FFFFFF;
+            border: 1px solid rgba(0, 217, 255, 0.35);
+        }
+
+        .search-input {
+            padding: 8px 14px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(10, 14, 26, 0.85);
+            color: #F8FAFC;
+            font-size: 12px;
+            min-width: 220px;
+            font-family: inherit;
+        }
+
+        .search-input:focus { outline: none; border-color: #00D9FF; }
+
         .metal-btn {
             display: inline-flex; align-items: center; gap: 6px;
             padding: 7px 13px;
-            border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
             background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
             color: #F1F5F9;
             font-size: 12px; font-weight: 600;
@@ -228,7 +288,7 @@
 
         .metal-btn:hover:not(:disabled) {
             background: linear-gradient(180deg, #334155 0%, #1E293B 100%);
-            border-color: rgba(0, 217, 255, 0.4);
+            border-color: rgba(0, 217, 255, 0.45);
         }
 
         .btn-approve {
@@ -239,27 +299,34 @@
 
         .btn-approve:hover:not(:disabled) {
             background: linear-gradient(180deg, #047857 0%, #065F46 100%);
-            border-color: rgba(16, 185, 129, 0.75);
+            border-color: rgba(16, 185, 129, 0.8);
         }
 
         .btn-reject {
-            background: linear-gradient(180deg, #991B1B 0%, #7F1D1D 100%);
-            border-color: rgba(239, 68, 68, 0.4);
-            color: #FEE2E2;
+            background: linear-gradient(180deg, #92400E 0%, #78350F 100%);
+            border-color: rgba(245, 158, 11, 0.45);
+            color: #FEF3C7;
         }
 
         .btn-reject:hover:not(:disabled) {
-            background: linear-gradient(180deg, #B91C1C 0%, #991B1B 100%);
-            border-color: rgba(239, 68, 68, 0.7);
+            background: linear-gradient(180deg, #B45309 0%, #92400E 100%);
+            border-color: rgba(245, 158, 11, 0.8);
+        }
+
+        .btn-delete {
+            background: linear-gradient(180deg, #991B1B 0%, #7F1D1D 100%);
+            border-color: rgba(239, 68, 68, 0.45);
+            color: #FEE2E2;
+        }
+
+        .btn-delete:hover:not(:disabled) {
+            background: linear-gradient(180deg, #DC2626 0%, #991B1B 100%);
+            border-color: rgba(248, 113, 113, 0.85);
         }
 
         .table-wrap { overflow-x: auto; }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 13px;
-        }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
 
         th {
             text-align: left;
@@ -292,14 +359,13 @@
         .status-pill.approved { background: rgba(16, 185, 129, 0.16); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.35); }
         .status-pill.rejected { background: rgba(239, 68, 68, 0.16); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.35); }
 
-        .actions-cell { display: flex; gap: 8px; flex-wrap: wrap; }
-
+        .actions-cell { display: flex; gap: 7px; flex-wrap: wrap; }
         .reason-note { font-size: 11px; color: #FDA4AF; margin-top: 4px; max-width: 240px; }
 
-        /* Reject Modal */
+        /* Modals */
         .modal-backdrop {
             position: fixed; inset: 0; z-index: 500;
-            background: rgba(5, 7, 15, 0.78);
+            background: rgba(5, 7, 15, 0.82);
             backdrop-filter: blur(8px);
             display: none; align-items: center; justify-content: center;
             padding: 20px;
@@ -308,16 +374,33 @@
         .modal-backdrop.open { display: flex; }
 
         .modal-card {
-            width: 100%; max-width: 440px;
-            background: rgba(13, 17, 28, 0.96);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            width: 100%; max-width: 460px;
+            background: rgba(13, 17, 28, 0.97);
+            border: 1px solid rgba(255, 255, 255, 0.14);
             border-radius: 18px;
             padding: 24px;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
         }
+
+        .modal-card.wide { max-width: 820px; }
 
         .modal-card h3 { font-family: 'Space Grotesk', sans-serif; font-size: 18px; margin-bottom: 8px; }
         .modal-card p { font-size: 13px; color: var(--text-muted); margin-bottom: 14px; }
+
+        .cert-viewer-box {
+            background: rgba(5, 7, 15, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            height: 440px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+
+        .cert-viewer-box iframe { width: 100%; height: 100%; border: none; background: #FFFFFF; }
+        .cert-viewer-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
 
         textarea {
             width: 100%;
@@ -334,7 +417,7 @@
 
         textarea:focus { outline: none; border-color: #00D9FF; }
 
-        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 
         .toast-container {
             position: fixed; top: 84px; right: 24px; z-index: 999;
@@ -360,6 +443,7 @@
         @media (max-width: 860px) {
             .navbar { flex-direction: column; gap: 12px; padding: 12px 16px; }
             .navbar-right { width: 100%; justify-content: space-between; }
+            .cert-viewer-box { height: 320px; }
         }
     </style>
 </head>
@@ -368,22 +452,22 @@
     <div id="toastContainer" class="toast-container"></div>
 
     <nav class="navbar">
-        <a href="/admin/staff-verification" class="navbar-brand">
+        <a href="/super-admin" class="navbar-brand">
             <span class="brand-logo-icon"><i data-lucide="activity" class="icon-lg"></i></span>
             <span class="brand-logo-text">Vital Sense</span>
         </a>
         <div class="nav-menu">
-            <a href="/admin/staff-verification" class="nav-item">
+            <a href="/super-admin" class="nav-item">
                 <i data-lucide="shield-check" class="icon-sm"></i>
-                <span>Staff Verification</span>
+                <span>Super Admin Portal</span>
             </a>
         </div>
         <div class="navbar-right">
             <div class="admin-pill">
-                <span class="admin-avatar"><i data-lucide="user-cog" class="icon-xs"></i></span>
-                <span>{{ admin_name }} (Admin)</span>
+                <span class="admin-avatar"><i data-lucide="shield" class="icon-xs"></i></span>
+                <span>{{ admin_name }} (Super Admin)</span>
             </div>
-            <button class="btn-logout" onclick="logout()">
+            <button type="button" class="btn-logout" onclick="logout()">
                 <i data-lucide="log-out" class="icon-sm"></i>
                 <span>Sign Out</span>
             </button>
@@ -394,22 +478,50 @@
         <section class="hero-outer-frame">
             <div class="hero-inner-frame">
                 <div>
-                    <h1 class="page-title"><span>Hospital Staff</span> Verification</h1>
-                    <p class="page-subtitle">Review hospital certificates and approve or reject staff portal registrations.</p>
+                    <h1 class="page-title"><span>Super Admin</span> Hospital Verification Portal</h1>
+                    <p class="page-subtitle">Inspect submitted hospital certificates, approve or reject hospital logins, and remove accounts cleanly.</p>
                 </div>
-                <button class="metal-btn" onclick="loadRegistrations()">
+                <button type="button" class="metal-btn" onclick="loadRegistrations()">
                     <i data-lucide="refresh-cw" class="icon-sm"></i>
-                    <span>Refresh List</span>
+                    <span>Refresh</span>
                 </button>
+            </div>
+        </section>
+
+        <section class="stats-row">
+            <div class="stat-card">
+                <div class="stat-label">Total Hospitals</div>
+                <div class="stat-value" id="statTotal" style="color:#F8FAFC;">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Pending Certificate Review</div>
+                <div class="stat-value" id="statPending" style="color:#FBBF24;">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Approved Logins</div>
+                <div class="stat-value" id="statApproved" style="color:#34D399;">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Rejected</div>
+                <div class="stat-value" id="statRejected" style="color:#F87171;">0</div>
             </div>
         </section>
 
         <section class="card">
             <div class="card-header">
                 <h2 class="card-title">
-                    <i data-lucide="clipboard-check" class="icon-md" style="color:#00D9FF;"></i>
-                    <span>Staff Registrations</span>
+                    <i data-lucide="building-2" class="icon-md" style="color:#00D9FF;"></i>
+                    <span>Hospital Portal Logins &amp; Certificates</span>
                 </h2>
+                <div class="toolbar">
+                    <div class="filter-pills" role="tablist" aria-label="Filter registrations by status">
+                        <button type="button" class="filter-pill active" onclick="setStatusFilter('all', this)">All</button>
+                        <button type="button" class="filter-pill" onclick="setStatusFilter('pending', this)">Pending</button>
+                        <button type="button" class="filter-pill" onclick="setStatusFilter('approved', this)">Approved</button>
+                        <button type="button" class="filter-pill" onclick="setStatusFilter('rejected', this)">Rejected</button>
+                    </div>
+                    <input type="search" id="hospitalSearchInput" class="search-input" placeholder="Search ID, hospital, or city..." oninput="renderRegistrations()">
+                </div>
             </div>
 
             <div class="table-wrap">
@@ -418,15 +530,15 @@
                         <tr>
                             <th>Hospital ID</th>
                             <th>Hospital Name</th>
-                            <th>Hospital Location</th>
+                            <th>Location</th>
                             <th>Submitted Date</th>
                             <th>Status</th>
-                            <th>Actions</th>
+                            <th>Certificate &amp; Actions</th>
                         </tr>
                     </thead>
                     <tbody id="registrationsTableBody">
                         <tr>
-                            <td colspan="6" style="text-align:center; color:#94A3B8; padding:28px;">Loading registrations...</td>
+                            <td colspan="6" style="text-align:center; color:#94A3B8; padding:28px;">Loading hospital logins...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -434,15 +546,50 @@
         </section>
     </main>
 
+    <!-- Inline Certificate Review Modal -->
+    <div id="certPreviewModal" class="modal-backdrop" role="dialog" aria-modal="true">
+        <div class="modal-card wide">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;">
+                <div>
+                    <h3 id="certModalTitle">Hospital Certificate Review</h3>
+                    <p id="certModalMeta" style="margin-bottom:0;"></p>
+                </div>
+                <button type="button" class="metal-btn" onclick="closeCertModal()">
+                    <i data-lucide="x" class="icon-xs"></i>
+                    <span>Close</span>
+                </button>
+            </div>
+            <div id="certViewerBox" class="cert-viewer-box">
+                <span style="color:#94A3B8;">Loading certificate...</span>
+            </div>
+            <div class="modal-actions" id="certModalActions"></div>
+        </div>
+    </div>
+
     <!-- Rejection Reason Modal -->
-    <div id="rejectModal" class="modal-backdrop">
+    <div id="rejectModal" class="modal-backdrop" role="dialog" aria-modal="true">
         <div class="modal-card">
-            <h3>Reject Staff Registration</h3>
+            <h3>Reject Hospital Registration</h3>
             <p id="rejectModalSubtitle">Enter the reason for rejecting this hospital registration:</p>
-            <textarea id="rejectReasonInput" placeholder="e.g., Certificate is blurry or expired. Please re-upload a valid document."></textarea>
+            <textarea id="rejectReasonInput" placeholder="e.g., Certificate is blurry, mismatched hospital name, or expired."></textarea>
             <div class="modal-actions">
                 <button type="button" class="metal-btn" onclick="closeRejectModal()">Cancel</button>
                 <button type="button" class="metal-btn btn-reject" onclick="confirmReject()">Confirm Reject</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="modal-backdrop" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <h3>Delete Hospital Login?</h3>
+            <p id="deleteModalSubtitle">This will permanently remove the hospital staff login and its certificate.</p>
+            <div class="modal-actions">
+                <button type="button" class="metal-btn" onclick="closeDeleteModal()">Cancel</button>
+                <button type="button" class="metal-btn btn-delete" onclick="confirmDelete()">
+                    <i data-lucide="trash-2" class="icon-xs"></i>
+                    <span>Delete Permanently</span>
+                </button>
             </div>
         </div>
     </div>
@@ -510,66 +657,169 @@
             toast.className = `toast ${type}`;
             toast.textContent = message;
             container.appendChild(toast);
-            setTimeout(() => toast.remove(), 4000);
+            setTimeout(() => toast.remove(), 4500);
         }
 
+        let allRegistrations = [];
+        let activeFilter = 'all';
         let pendingRejectId = null;
+        let pendingDeleteId = null;
+
+        function setStatusFilter(status, btnEl) {
+            activeFilter = status;
+            document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            renderRegistrations();
+        }
+
+        function handleAdminApiFailure(resp, data, fallbackMsg) {
+            if (resp.status === 401 || resp.status === 403) {
+                showToast('Session switched to another role (e.g. Patient/Staff in another tab). Sign in as Super Admin again.', 'error');
+                setTimeout(() => { window.location.href = '/auth.html?role=admin'; }, 1600);
+                return;
+            }
+            showToast((data && data.message) || fallbackMsg, 'error');
+        }
 
         async function loadRegistrations() {
             const tbody = document.getElementById('registrationsTableBody');
             try {
                 const resp = await fetch('/api/admin/staff-registrations', { credentials: 'include' });
                 const data = await resp.json();
-                const items = data.registrations || [];
-
-                if (!data.success || items.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94A3B8; padding:28px;">No staff registrations found.</td></tr>';
+                if (!resp.ok || !data.success) {
+                    handleAdminApiFailure(resp, data, 'Failed to load hospital registrations.');
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#F87171; padding:28px;">Failed to load hospital registrations.</td></tr>';
                     return;
                 }
 
-                tbody.innerHTML = items.map(item => {
-                    const submitted = item.created_at ? new Date(item.created_at).toLocaleString() : '-';
-                    const reasonHtml = item.status === 'rejected' && item.rejection_reason
-                        ? `<div class="reason-note">Reason: ${escapeHtml(item.rejection_reason)}</div>`
-                        : '';
+                allRegistrations = data.registrations || [];
+                const counts = data.counts || {};
+                document.getElementById('statTotal').textContent = counts.total ?? allRegistrations.length;
+                document.getElementById('statPending').textContent = counts.pending ?? 0;
+                document.getElementById('statApproved').textContent = counts.approved ?? 0;
+                document.getElementById('statRejected').textContent = counts.rejected ?? 0;
 
-                    return `
-                        <tr>
-                            <td><code style="color:#38BDF8; font-weight:700;">${escapeHtml(item.hospital_id || '-')}</code></td>
-                            <td><strong>${escapeHtml(item.hospital_name)}</strong></td>
-                            <td>${escapeHtml(item.hospital_location)}</td>
-                            <td style="color:#94A3B8;">${escapeHtml(submitted)}</td>
-                            <td>
-                                <span class="status-pill ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
-                                ${reasonHtml}
-                            </td>
-                            <td>
-                                <div class="actions-cell">
-                                    <a href="/admin/staff-certificates/${item.id}" target="_blank" rel="noopener" class="metal-btn">
-                                        <i data-lucide="file-search" class="icon-xs"></i>
-                                        <span>View certificate</span>
-                                    </a>
-                                    ${item.status !== 'approved' ? `
-                                        <button type="button" class="metal-btn btn-approve" onclick="approveRegistration(${item.id})">
-                                            <i data-lucide="check" class="icon-xs"></i>
-                                            <span>Approve</span>
-                                        </button>
-                                    ` : ''}
-                                    ${item.status !== 'rejected' ? `
-                                        <button type="button" class="metal-btn btn-reject" onclick="openRejectModal(${item.id}, '${escapeHtml(item.hospital_name)}')">
-                                            <i data-lucide="x" class="icon-xs"></i>
-                                            <span>Reject</span>
-                                        </button>
-                                    ` : ''}
-                                </div>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-                if (window.lucide) lucide.createIcons();
+                renderRegistrations();
             } catch (err) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#F87171; padding:28px;">Failed to load registrations.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#F87171; padding:28px;">Network error loading registrations.</td></tr>';
             }
+        }
+
+        function renderRegistrations() {
+            const tbody = document.getElementById('registrationsTableBody');
+            const q = (document.getElementById('hospitalSearchInput').value || '').trim().toLowerCase();
+
+            const filtered = allRegistrations.filter(item => {
+                if (activeFilter !== 'all' && item.status !== activeFilter) return false;
+                if (q) {
+                    const hay = `${item.hospital_id} ${item.hospital_name} ${item.hospital_location}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94A3B8; padding:28px;">No matching hospital logins found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(item => {
+                const submitted = item.created_at ? new Date(item.created_at).toLocaleString() : '-';
+                const reasonHtml = item.status === 'rejected' && item.rejection_reason
+                    ? `<div class="reason-note">Reason: ${escapeHtml(item.rejection_reason)}</div>`
+                    : '';
+
+                return `
+                    <tr>
+                        <td><code style="color:#38BDF8; font-weight:700;">${escapeHtml(item.hospital_id || '-')}</code></td>
+                        <td><strong>${escapeHtml(item.hospital_name)}</strong></td>
+                        <td>${escapeHtml(item.hospital_location)}</td>
+                        <td style="color:#94A3B8;">${escapeHtml(submitted)}</td>
+                        <td>
+                            <span class="status-pill ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
+                            ${reasonHtml}
+                        </td>
+                        <td>
+                            <div class="actions-cell">
+                                <button type="button" class="metal-btn" onclick="openCertModal(${item.id})">
+                                    <i data-lucide="file-search" class="icon-xs"></i>
+                                    <span>View Certificate</span>
+                                </button>
+                                ${item.status !== 'approved' ? `
+                                    <button type="button" class="metal-btn btn-approve" onclick="approveRegistration(${item.id})">
+                                        <i data-lucide="check" class="icon-xs"></i>
+                                        <span>Approve</span>
+                                    </button>
+                                ` : ''}
+                                ${item.status !== 'rejected' ? `
+                                    <button type="button" class="metal-btn btn-reject" onclick="openRejectModal(${item.id})">
+                                        <i data-lucide="x" class="icon-xs"></i>
+                                        <span>Reject</span>
+                                    </button>
+                                ` : ''}
+                                <button type="button" class="metal-btn btn-delete" onclick="openDeleteModal(${item.id})">
+                                    <i data-lucide="trash-2" class="icon-xs"></i>
+                                    <span>Delete</span>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function openCertModal(id) {
+            const item = allRegistrations.find(r => r.id === id);
+            if (!item) return;
+
+            document.getElementById('certModalTitle').textContent = `${item.hospital_name} — Certificate Verification`;
+            document.getElementById('certModalMeta').textContent = `Hospital ID: ${item.hospital_id} • Location: ${item.hospital_location} • Status: ${item.status.toUpperCase()}`;
+
+            const box = document.getElementById('certViewerBox');
+            const certUrl = item.certificate_url || `/admin/staff-certificates/${item.id}`;
+            if (!item.has_certificate) {
+                box.innerHTML = '<div style="color:#FBBF24;font-size:13px;padding:20px;text-align:center;">Certificate file is not available on disk for this entry.</div>';
+            } else if (item.certificate_ext === 'pdf') {
+                box.innerHTML = `<iframe src="${escapeHtml(certUrl)}" title="Hospital Certificate PDF"></iframe>`;
+            } else {
+                box.innerHTML = `<img src="${escapeHtml(certUrl)}" alt="Hospital Certificate">`;
+            }
+
+            const actionsEl = document.getElementById('certModalActions');
+            actionsEl.innerHTML = `
+                ${item.has_certificate ? `
+                    <a href="${escapeHtml(certUrl)}" target="_blank" rel="noopener" class="metal-btn">
+                        <i data-lucide="external-link" class="icon-xs"></i>
+                        <span>Open in New Tab</span>
+                    </a>
+                ` : ''}
+                ${item.status !== 'approved' ? `
+                    <button type="button" class="metal-btn btn-approve" onclick="closeCertModal(); approveRegistration(${item.id});">
+                        <i data-lucide="check" class="icon-xs"></i>
+                        <span>Approve Login</span>
+                    </button>
+                ` : ''}
+                ${item.status !== 'rejected' ? `
+                    <button type="button" class="metal-btn btn-reject" onclick="closeCertModal(); openRejectModal(${item.id});">
+                        <i data-lucide="x" class="icon-xs"></i>
+                        <span>Reject</span>
+                    </button>
+                ` : ''}
+                <button type="button" class="metal-btn btn-delete" onclick="closeCertModal(); openDeleteModal(${item.id});">
+                    <i data-lucide="trash-2" class="icon-xs"></i>
+                    <span>Delete</span>
+                </button>
+            `;
+
+            document.getElementById('certPreviewModal').classList.add('open');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeCertModal() {
+            document.getElementById('certPreviewModal').classList.remove('open');
+            document.getElementById('certViewerBox').innerHTML = '';
         }
 
         async function approveRegistration(id) {
@@ -580,19 +830,21 @@
                 });
                 const data = await resp.json();
                 if (resp.ok && data.success) {
-                    showToast(data.message || 'Approved!', 'success');
+                    showToast(data.message || 'Hospital login approved!', 'success');
                     await loadRegistrations();
                 } else {
-                    showToast(data.message || 'Approval failed.', 'error');
+                    handleAdminApiFailure(resp, data, 'Approval failed.');
                 }
             } catch (err) {
                 showToast('Network error while approving.', 'error');
             }
         }
 
-        function openRejectModal(id, hospitalName) {
+        function openRejectModal(id) {
+            const item = allRegistrations.find(r => r.id === id);
             pendingRejectId = id;
-            document.getElementById('rejectModalSubtitle').textContent = `Provide a rejection reason for ${hospitalName}:`;
+            const label = item ? `${item.hospital_name} (${item.hospital_id})` : `#${id}`;
+            document.getElementById('rejectModalSubtitle').textContent = `Provide a rejection reason for ${label}:`;
             document.getElementById('rejectReasonInput').value = '';
             document.getElementById('rejectModal').classList.add('open');
         }
@@ -619,19 +871,53 @@
                 const data = await resp.json();
                 if (resp.ok && data.success) {
                     closeRejectModal();
-                    showToast(data.message || 'Registration rejected.', 'success');
+                    showToast(data.message || 'Hospital registration rejected.', 'success');
                     await loadRegistrations();
                 } else {
-                    showToast(data.message || 'Rejection failed.', 'error');
+                    handleAdminApiFailure(resp, data, 'Rejection failed.');
                 }
             } catch (err) {
                 showToast('Network error while rejecting.', 'error');
             }
         }
 
+        function openDeleteModal(id) {
+            const item = allRegistrations.find(r => r.id === id);
+            pendingDeleteId = id;
+            const label = item ? `${item.hospital_name} (${item.hospital_id})` : `#${id}`;
+            document.getElementById('deleteModalSubtitle').textContent =
+                `Permanently delete ${label}? This removes the hospital staff login and its uploaded certificate.`;
+            document.getElementById('deleteModal').classList.add('open');
+        }
+
+        function closeDeleteModal() {
+            pendingDeleteId = null;
+            document.getElementById('deleteModal').classList.remove('open');
+        }
+
+        async function confirmDelete() {
+            if (!pendingDeleteId) return;
+            try {
+                const resp = await fetch(`/api/admin/staff/${pendingDeleteId}`, {
+                    method: 'DELETE',
+                    credentials: 'include',
+                });
+                const data = await resp.json();
+                if (resp.ok && data.success) {
+                    closeDeleteModal();
+                    showToast(data.message || 'Hospital login deleted.', 'success');
+                    await loadRegistrations();
+                } else {
+                    handleAdminApiFailure(resp, data, 'Delete failed.');
+                }
+            } catch (err) {
+                showToast('Network error while deleting hospital login.', 'error');
+            }
+        }
+
         async function logout() {
             await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-            window.location.href = '/auth.html';
+            window.location.href = '/auth.html?role=admin';
         }
 
         window.addEventListener('load', () => {

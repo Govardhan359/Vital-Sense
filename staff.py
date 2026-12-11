@@ -4,6 +4,7 @@
 # ============================================
 
 import hashlib
+import io
 import os
 import re
 import secrets
@@ -22,6 +23,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_file,
     send_from_directory,
     session,
 )
@@ -190,9 +192,9 @@ def enforce_role_boundaries_and_staff_ttl():
         if any(path.startswith(prefix) for prefix in PATIENT_ONLY_API_PREFIXES):
             return jsonify({'success': False, 'message': 'Access forbidden for staff accounts.'}), 403
 
-    elif role == 'admin':
+    elif role in ('admin', 'super_admin'):
         if path == '/auth.html':
-            return redirect('/admin/staff-verification')
+            return redirect('/super-admin')
 
     return None
 
@@ -295,8 +297,8 @@ def validate_and_read_certificate(file_storage):
 def get_redirect_for_role(role):
     if role == 'staff':
         return '/staff/dashboard'
-    if role == 'admin':
-        return '/admin/staff-verification'
+    if role in ('admin', 'super_admin'):
+        return '/super-admin'
     return '/'
 
 
@@ -328,7 +330,7 @@ def role_required(*allowed_roles):
                         return jsonify({'success': False, 'message': 'Staff session expired'}), 401
                     return redirect('/auth.html?role=staff')
 
-            if user_role not in allowed_roles:
+            if user_role not in allowed_roles and not (user_role == 'super_admin' and 'admin' in allowed_roles):
                 if is_api:
                     return jsonify({'success': False, 'message': 'Forbidden: insufficient permissions'}), 403
                 return render_template('403.html', current_role=user_role), 403
@@ -1073,8 +1075,45 @@ def staff_set_slot_availability():
         return jsonify({'success': False, 'message': 'Failed to update slot availability'}), 500
 
 
-# ============ ADMIN VERIFICATION WORKFLOW ============
+# ============ SUPER ADMIN VERIFICATION & MANAGEMENT PORTAL ============
 
+@staff_bp.route('/api/admin/login', methods=['POST'])
+def super_admin_login():
+    """Authenticate a Super Admin / Admin account strictly into the Super Admin Portal."""
+    from werkzeug.security import check_password_hash
+
+    try:
+        data = request.get_json(silent=True) or {}
+        username = (data.get('username') or '').strip()
+        password = data.get('password') or ''
+        if not username or not password:
+            return jsonify({'success': False, 'message': 'Username and password are required.'}), 400
+
+        user = User.query.filter_by(username=username).first()
+        if not user or not check_password_hash(user.password_hash, password):
+            return jsonify({'success': False, 'message': 'Invalid admin credentials.'}), 401
+
+        role = getattr(user, 'role', 'patient') or 'patient'
+        if role not in ('admin', 'super_admin'):
+            return jsonify({'success': False, 'message': 'This account does not have Super Admin privileges.'}), 403
+
+        session.clear()
+        session['user_id'] = user.id
+        session['username'] = user.username
+        session['role'] = role
+        session.permanent = True
+
+        return jsonify({
+            'success': True,
+            'message': 'Super Admin verified. Redirecting to portal...',
+            'redirect': '/super-admin',
+        })
+    except Exception as e:
+        print(f'[ERROR] super_admin_login failed: {e}')
+        return jsonify({'success': False, 'message': 'Super Admin sign-in failed.'}), 500
+
+
+@staff_bp.route('/super-admin')
 @staff_bp.route('/admin/staff-verification')
 @role_required('admin')
 def admin_staff_verification_page():
@@ -1089,19 +1128,48 @@ def admin_staff_verification_page():
 @role_required('admin')
 def list_staff_registrations():
     try:
+        status_filter = (request.args.get('status') or '').strip().lower()
+        search_q = (request.args.get('q') or '').strip().lower()
+
         status_order = db.case(
             (StaffProfile.status == 'pending', 0),
             (StaffProfile.status == 'approved', 1),
             else_=2,
         )
-        rows = (
+        all_rows = (
             StaffProfile.query
             .order_by(status_order, StaffProfile.created_at.desc())
             .all()
         )
+
+        counts = {
+            'total': len(all_rows),
+            'pending': sum(1 for r in all_rows if r.status == 'pending'),
+            'approved': sum(1 for r in all_rows if r.status == 'approved'),
+            'rejected': sum(1 for r in all_rows if r.status == 'rejected'),
+        }
+
+        cert_dir = get_certificates_dir()
+        results = []
+        for r in all_rows:
+            if status_filter and status_filter != 'all' and r.status != status_filter:
+                continue
+            if search_q:
+                hay = f"{r.hospital_id} {r.hospital_name} {r.hospital_location}".lower()
+                if search_q not in hay:
+                    continue
+            item = r.to_dict()
+            ext = r.certificate_filename.rsplit('.', 1)[-1].lower() if '.' in (r.certificate_filename or '') else ''
+            cert_path = os.path.join(cert_dir, r.certificate_filename or '')
+            item['certificate_ext'] = ext
+            item['has_certificate'] = bool(r.certificate_filename and os.path.isfile(cert_path))
+            item['certificate_url'] = f'/admin/staff-certificates/{r.id}'
+            results.append(item)
+
         return jsonify({
             'success': True,
-            'registrations': [r.to_dict() for r in rows],
+            'counts': counts,
+            'registrations': results,
         })
     except Exception as e:
         print(f'[ERROR] list_staff_registrations failed: {e}')
@@ -1113,18 +1181,24 @@ def list_staff_registrations():
 def view_staff_certificate(profile_id):
     profile = StaffProfile.query.get_or_404(profile_id)
     cert_dir = get_certificates_dir()
-    ext = profile.certificate_filename.rsplit('.', 1)[-1].lower()
+    cert_path = os.path.join(cert_dir, profile.certificate_filename or '')
+    if not profile.certificate_filename or not os.path.isfile(cert_path):
+        return jsonify({'success': False, 'message': 'Certificate file not found on server.'}), 404
+
+    ext = profile.certificate_filename.rsplit('.', 1)[-1].lower() if '.' in profile.certificate_filename else ''
     mime_map = {
         'pdf': 'application/pdf',
         'jpg': 'image/jpeg',
         'jpeg': 'image/jpeg',
         'png': 'image/png',
     }
-    return send_from_directory(
-        cert_dir,
-        profile.certificate_filename,
+    with open(cert_path, 'rb') as cert_file:
+        cert_bytes = cert_file.read()
+    return send_file(
+        io.BytesIO(cert_bytes),
         mimetype=mime_map.get(ext, 'application/octet-stream'),
         as_attachment=False,
+        download_name=profile.certificate_filename,
     )
 
 
@@ -1147,7 +1221,7 @@ def approve_staff_registration(profile_id):
 
         return jsonify({
             'success': True,
-            'message': f'Approved staff account {profile.hospital_id} for {profile.hospital_name} ({profile.hospital_location}).',
+            'message': f'Approved hospital login {profile.hospital_id} for {profile.hospital_name} ({profile.hospital_location}).',
             'registration': profile.to_dict(),
         })
     except Exception as e:
@@ -1177,10 +1251,78 @@ def reject_staff_registration(profile_id):
 
         return jsonify({
             'success': True,
-            'message': f'Rejected registration {profile.hospital_id} for {profile.hospital_name}.',
+            'message': f'Rejected hospital login {profile.hospital_id} for {profile.hospital_name}.',
             'registration': profile.to_dict(),
         })
     except Exception as e:
         db.session.rollback()
         print(f'[ERROR] reject_staff_registration failed: {e}')
         return jsonify({'success': False, 'message': 'Failed to reject registration'}), 500
+
+
+@staff_bp.route('/api/admin/staff/<int:profile_id>', methods=['DELETE'])
+@role_required('admin')
+def delete_staff_registration(profile_id):
+    """Delete a hospital login, its stored certificate file, and clean up/deactivate its unbooked Hospital record."""
+    from appointments import Appointment, Hospital, HospitalSlotAvailability
+
+    try:
+        profile = StaffProfile.query.get(profile_id)
+        if not profile:
+            return jsonify({'success': False, 'message': 'Hospital login not found'}), 404
+
+        hosp_id_code = profile.hospital_id
+        hosp_name = profile.hospital_name
+        cert_filename = profile.certificate_filename
+        linked_user = User.query.get(profile.user_id)
+
+        # Clean up slot override FK references & delete/deactivate linked Hospital safely
+        matched_hospital = Hospital.query.filter(
+            db.func.lower(db.func.trim(Hospital.name)) == (profile.hospital_name or '').strip().lower()
+        ).first()
+
+        if linked_user:
+            HospitalSlotAvailability.query.filter_by(updated_by=linked_user.id).update(
+                {'updated_by': None},
+                synchronize_session=False,
+            )
+
+        if matched_hospital:
+            # Only act on this Hospital if no OTHER staff profile points to the same hospital name
+            other_staff = StaffProfile.query.filter(
+                StaffProfile.id != profile.id,
+                StaffProfile.hospital_name_normalized == profile.hospital_name_normalized,
+            ).first()
+            if not other_staff:
+                has_appts = Appointment.query.filter_by(hospital_id=matched_hospital.id).first() is not None
+                if has_appts:
+                    matched_hospital.is_active = False
+                else:
+                    HospitalSlotAvailability.query.filter_by(hospital_id=matched_hospital.id).delete(
+                        synchronize_session=False
+                    )
+                    db.session.delete(matched_hospital)
+
+        db.session.delete(profile)
+        if linked_user and getattr(linked_user, 'role', '') == 'staff':
+            db.session.delete(linked_user)
+
+        db.session.commit()
+
+        # Remove stored certificate file cleanly after DB commit
+        if cert_filename:
+            cert_path = os.path.join(get_certificates_dir(), cert_filename)
+            if os.path.isfile(cert_path):
+                try:
+                    os.remove(cert_path)
+                except OSError as file_err:
+                    print(f'[WARN] Could not remove certificate file {cert_filename}: {file_err}')
+
+        return jsonify({
+            'success': True,
+            'message': f'Deleted hospital login {hosp_id_code} ({hosp_name}) and removed its certificate.',
+        })
+    except Exception as e:
+        db.session.rollback()
+        print(f'[ERROR] delete_staff_registration failed: {e}')
+        return jsonify({'success': False, 'message': 'Failed to delete hospital login'}), 500
